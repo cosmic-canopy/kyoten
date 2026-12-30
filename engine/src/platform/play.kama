@@ -57,7 +57,7 @@
 //   step, a refusal fails what needs it, and the run goes on.
 
 import { core::println, std::app::App, std::app::Lifecycle, std::app::Pace, std::app::run, std::memory::Owned,
-         std::memory::Shared, std::collections::DynamicArray, std::collections::Deque, kyoten::frame::World,
+         std::memory::Shared, std::collections::DynamicArray, std::collections::Deque, std::collections::SortedMap, kyoten::frame::World,
          kyoten::frame::Clock,
          kyoten::frame::Owed, kyoten::frame::frame, kyoten::frame::waitingFrame, kyoten::frame::InputSource, kyoten::frame::Sample,
          kyoten::frame::Requests, kyoten::frame::DrawnView, kyoten::frame::CursorMode, kyoten::frame::RenderFrame,
@@ -116,6 +116,8 @@ type resource Play<W: World, P: Platform, S: InputSource, A: SoundPlayer> implem
     DynamicArray<DrawnView> drawnViews = DynamicArray.empty();
     // The frame's sounds, reused each frame.
     SoundFrame sounded = SoundFrame.make();
+    // The name each file arrived by, for what the platform says of one after.
+    SortedMap<uint32, string> arrivedAs = SortedMap.empty();
     // The files the world wants, on their way to the platform.
     Deque<FileAsk> asking = Deque.empty();
     RunOptions options;
@@ -264,6 +266,7 @@ type resource Play<W: World, P: Platform, S: InputSource, A: SoundPlayer> implem
                     DynamicArray<string> notices = DynamicArray.empty();
                     DynamicArray<string> refusals = DynamicArray.empty();
                     this.world.arrived(slot: s, reads: give r, notices: ref notices, refusals: ref refusals);
+                    this.arrivedAs.put(key: s, value: copy w);
                     foreach (const ref string n in notices.iterConst()) { println(s: "kyoten: " + w + ": " + n); }
                     foreach (const ref string x in refusals.iterConst()) { this.refuse(slot: s, why: w + ": " + x); }
                 }
@@ -310,6 +313,7 @@ type resource Play<W: World, P: Platform, S: InputSource, A: SoundPlayer> implem
         this.rendered.begin(whole: false);
         this.drawnViews.clear();
         Presented answered = this.platform.present(list: ref this.rendered, views: this.drawnViews);
+        this.printSaid();
         bool noGpu = match (answered) { case Refused: true; case _: false; };
         if (noGpu) { return this.end(code: 1); }
         return this.frameAnswer();
@@ -349,8 +353,20 @@ type resource Play<W: World, P: Platform, S: InputSource, A: SoundPlayer> implem
             this.world.lacks(slot: this.rendered.lackedAt(index: i));
             i = i + 1;
         }
+        this.printSaid();
         this.askNow();
         return answered;
+    }
+
+    // What the platform said of the files it drew, a line each, after the name each arrived by.
+    fn void printSaid() {
+        isize i = 0;
+        while (i < this.rendered.saidCount()) {
+            uint32 slot = this.rendered.saidOfAt(index: i);
+            string file = this.arrivedAs.contains(key: slot) ? copy this.arrivedAs.getRef(key: slot) : "a file";
+            println(s: "kyoten: " + file + ": " + this.rendered.saidAt(index: i));
+            i = i + 1;
+        }
     }
 
     // The frame's sounds at `at` played, and what the player has to say printed. A run whose sound is written plays none

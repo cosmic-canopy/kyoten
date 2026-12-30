@@ -5,12 +5,14 @@
 
 import { Tally, bytesOf, kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::Model, kyoten::frame::ModelMesh,
          kyoten::frame::ModelPrimitive, kyoten::frame::ModelAttribute, kyoten::frame::ModelTopology,
-         kyoten::frame::Material, kyoten::frame::Side, kyoten::content::ModelReader, kyoten::content::modelReadOf,
+         kyoten::frame::Material, kyoten::frame::Side, kyoten::frame::ModelMaps, kyoten::frame::ModelPicture, kyoten::frame::ModelTexture,
+         kyoten::frame::TextureWrap, kyoten::frame::TextureFilter, kyoten::frame::TextureLevels, kyoten::frame::TexturePlacement,
+         kyoten::content::ModelReader, kyoten::content::modelReadOf,
          kyoten::content::ModelRead, kyoten::content::ModelFile, core::env::programPath, std::path::parent, std::io::IoError,
          std::fs::writeFile, std::fs::createDirAll, std::fs::removeDirAll, std::collections::DynamicArray,
          std::memory::Owned, std::collections::SortedMap, kyoten::frame::FilesNamed };
 
-export { modelTests };
+export { modelTests, pixelPng, brokenPng };
 
 fn void putU16(ref DynamicArray<uint8> into, uint16 v) {
     into.add(item: truncate<uint8>(v));
@@ -177,23 +179,58 @@ fn DynamicArray<uint8> boardOf(DynamicArray<uint8> png) {
     return glbOf(json: json, bin: bin);
 }
 
-// How many of `heard` are `line`.
-fn isize timesHeard(const ref DynamicArray<string> heard, const ref string line) {
-    isize n = 0;
-    foreach (const ref string h in heard.iterConst()) { if (h == line) { n = n + 1; } }
-    return n;
-}
-
 fn string oneLine(const ref DynamicArray<string> lines) {
     string out = "";
     foreach (const ref string l in lines.iterConst()) { out = out + (out.isEmpty() ? "" : " | ") + l; }
     return out;
 }
 
-// Each map a material holds, which the library draws and kyoten does not until step 14, textures, named once at its
-// JSON pointer, in the library's words and naming kyoten's row (content-delivery-tool.md § Decided, 2026-12-25,
-// question 47): the reader turns the library's `GLTFLoader.loadTextures()` off, so the library makes no map and names
-// each it would have drawn, which the reader says so.
+// A GLB of one mesh, `wall`, one triangle with normals and two sets of texture coordinates, in one material of two
+// pictures: `bricks`, its colour, read with a sampler of its own through its second set, laid by `KHR_texture_transform`:
+// scaled by 2 across and 3 along, turned a quarter, then moved by a quarter and a half; and one with no name, which does
+// not decode, its normal map at half strength and its occlusion at a quarter.
+fn DynamicArray<uint8> wall() {
+    DynamicArray<uint8> bin = DynamicArray.empty();
+    putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0);
+    putF32(into: ref bin, v: 1.0); putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0);
+    putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 1.0); putF32(into: ref bin, v: 0.0);
+    for (isize i = 0; i < 3; i = i + 1) { putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 1.0); }
+    putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0);
+    putF32(into: ref bin, v: 1.0); putF32(into: ref bin, v: 0.0);
+    putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 1.0);
+    foreach (uint8 b in pixelPng()) { bin.add(item: b); }
+    foreach (uint8 b in brokenPng()) { bin.add(item: b); }
+    string json = "{\"asset\":{\"version\":\"2.0\"},\"extensionsUsed\":[\"KHR_texture_transform\"],\"scene\":0,"
+        + "\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"mesh\":0}],\"buffers\":[{\"byteLength\":236}],"
+        + "\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},{\"buffer\":0,\"byteOffset\":36,\"byteLength\":36},"
+        + "{\"buffer\":0,\"byteOffset\":72,\"byteLength\":24},{\"buffer\":0,\"byteOffset\":96,\"byteLength\":70},"
+        + "{\"buffer\":0,\"byteOffset\":166,\"byteLength\":70}],"
+        + "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\",\"min\":[0,0,0],\"max\":[1,1,0]},"
+        + "{\"bufferView\":1,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},{\"bufferView\":2,\"componentType\":5126,\"count\":3,\"type\":\"VEC2\"}],"
+        + "\"images\":[{\"name\":\"bricks\",\"bufferView\":3,\"mimeType\":\"image/png\"},{\"bufferView\":4,\"mimeType\":\"image/png\"}],"
+        + "\"samplers\":[{\"magFilter\":9728,\"minFilter\":9985,\"wrapS\":33071,\"wrapT\":33648}],"
+        + "\"textures\":[{\"source\":0,\"sampler\":0},{\"source\":1}],"
+        + "\"materials\":[{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0,\"texCoord\":1,\"extensions\":{\"KHR_texture_transform\":"
+        + "{\"offset\":[0.25,0.5],\"rotation\":1.5707963,\"scale\":[2,3]}}}},"
+        + "\"normalTexture\":{\"index\":1,\"scale\":0.5},\"occlusionTexture\":{\"index\":1,\"strength\":0.25}}],"
+        + "\"meshes\":[{\"name\":\"wall\",\"primitives\":[{\"attributes\":{\"POSITION\":0,\"NORMAL\":1,\"TEXCOORD_0\":2,\"TEXCOORD_1\":2},\"material\":0}]}]}";
+    return glbOf(json: json, bin: bin);
+}
+
+fn bool sameBytes(const ref DynamicArray<uint8> a, const ref DynamicArray<uint8> b) {
+    if (a.length() != b.length()) { return false; }
+    for (isize i = 0; i < a.length(); i = i + 1) { if (a[i] != b[i]) { return false; } }
+    return true;
+}
+
+// A primitive's maps, in the order of `ModelMaps`' fields: `0 -1 1 1 1 0`.
+fn string mapsOf(const ref ModelPrimitive p) {
+    ModelMaps m = p.maps();
+    return "${m.color} ${m.normal} ${m.roughness} ${m.metallic} ${m.occlusion} ${m.emissive}";
+}
+
+// What a file's materials are painted with (rendering.md § Decided, 2026-12-30, question 61): each picture once, its file as
+// it is, each texture once for the way it is read, and each primitive's maps by their place among those.
 fn void mapCases(ref Tally t) {
     ModelReader reader = ModelReader.make();
     DynamicArray<string> heard = DynamicArray.empty();
@@ -201,37 +238,78 @@ fn void mapCases(ref Tally t) {
     string refused = match (read) { case Ok(value: m): ""; case Err(error: e): e.message(); };
     t.verdict(name: "ModelReader: reads a GLB whose materials hold maps, a PNG among them",
               why: refused.isEmpty() ? "" : "it refused it: " + refused);
-    string tail = ", is read but not drawn yet (kyoten: KYR-10's textures)";
-    string painted = "glTF: /materials/0";
-    bool lit = timesHeard(heard: heard, line: painted + "/pbrMetallicRoughness/baseColorTexture, a material's base color texture" + tail) == 1
-        && timesHeard(heard: heard, line: painted + "/pbrMetallicRoughness/metallicRoughnessTexture, a material's metallic-roughness texture" + tail) == 1
-        && timesHeard(heard: heard, line: painted + "/emissiveTexture, a material's emissive texture" + tail) == 1
-        && timesHeard(heard: heard, line: painted + "/occlusionTexture, a material's occlusion texture" + tail) == 1;
-    string all = oneLine(lines: heard);
-    t.verdict(name: "ModelReader: a lit material's maps are each named, kyoten drawing none: base colour, metallic-roughness, emissive and occlusion",
-              why: lit ? "" : "it heard: " + all);
-    bool unlit = timesHeard(heard: heard, line: "glTF: /materials/1/pbrMetallicRoughness/baseColorTexture, a material's base color texture" + tail) == 1;
-    t.verdict(name: "ModelReader: an unlit material's map is named too", why: unlit ? "" : "it heard: " + all);
-    isize n = heard.length();
-    t.verdict(name: "ModelReader: nothing else is named, a material with no map naming nothing",
-              why: n == 5 ? "" : "${n} notices: " + all);
+    if (!refused.isEmpty()) { return; }
+    t.verdict(name: "ModelReader: names none of a file's maps in a notice, each being drawn", why: heard.length() == 0 ? "" : "it heard: " + oneLine(lines: heard));
+    Model m = match (give read) { case Ok(value: x): give x; case Err(error: _): { return; } };
+    isize pictures = m.pictures().length();
+    t.verdict(name: "ModelReader: a picture four maps read is held once, its file as it is, still compressed",
+              why: pictures == 1 && sameBytes(a: m.pictures()[0].bytes(), b: pixelPng()) ? "" : "${pictures} pictures, or other bytes");
+    isize textures = m.textures().length();
+    bool spaces = textures == 2 && m.textures()[0].srgb && !m.textures()[1].srgb && m.textures()[0].picture == 0 && m.textures()[1].picture == 0;
+    t.verdict(name: "ModelReader: and read two ways, as colours for the base colour and the emissive and as numbers for the rest",
+              why: spaces ? "" : "${textures} textures, or read otherwise");
+    string lit = mapsOf(p: m.meshes()[0].primitives()[0]);
+    t.verdict(name: "ModelReader: a lit material's maps name them: colour, roughness, metallic, occlusion and emissive, and no normal",
+              why: lit == "0 -1 1 1 1 0" ? "" : "they are " + lit);
+    string unlit = mapsOf(p: m.meshes()[0].primitives()[1]);
+    t.verdict(name: "ModelReader: an unlit material's name its colour alone", why: unlit == "0 -1 -1 -1 -1 -1" ? "" : "they are " + unlit);
+    bool plain = !m.meshes()[0].primitives()[2].maps().any();
+    t.verdict(name: "ModelReader: a material that names no texture has no map", why: plain ? "" : "it has " + mapsOf(p: m.meshes()[0].primitives()[2]));
 }
 
-// A model whose maps' PNG does not decode, read as any other (content-delivery-tool.md § Decided, 2026-12-25, question
-// 47): the reader decodes no image, so nothing says the PNG does not decode, and each map is named as `mapCases`' are.
-fn void undecodedCases(ref Tally t) {
+// How each texture is read, as the file says it, and glTF's defaults where it says nothing.
+fn void textureCases(ref Tally t) {
     ModelReader reader = ModelReader.make();
     DynamicArray<string> heard = DynamicArray.empty();
-    Result<Model, Owned<Error>> read = reader.read(bytes: boardOf(png: brokenPng()), files: FilesNamed.none(), notices: ref heard);
+    Result<Model, Owned<Error>> read = reader.read(bytes: wall(), files: FilesNamed.none(), notices: ref heard);
     string refused = match (read) { case Ok(value: m): ""; case Err(error: e): e.message(); };
-    t.verdict(name: "ModelReader: reads a GLB whose maps' PNG does not decode",
-              why: refused.isEmpty() ? "" : "it refused it: " + refused);
-    string all = oneLine(lines: heard);
-    t.verdict(name: "ModelReader: decodes no image, so nothing says a PNG does not decode",
-              why: all.contains(substring: "IMAGE_DATA_INVALID") ? "it heard: " + all : "");
-    string named = "glTF: /materials/0/pbrMetallicRoughness/baseColorTexture, a material's base color texture, is read but not drawn yet (kyoten: KYR-10's textures)";
-    t.verdict(name: "ModelReader: and names each map as any other, its image not decoded",
-              why: timesHeard(heard: heard, line: named) == 1 ? "" : "it heard: " + all);
+    t.verdict(name: "ModelReader: reads a GLB of a picture that does not decode, and says nothing of it, since none is decoded",
+              why: refused.isEmpty() && heard.length() == 0 ? "" : "it refused it, or heard: " + refused + oneLine(lines: heard));
+    if (!refused.isEmpty()) { return; }
+    Model m = match (give read) { case Ok(value: x): give x; case Err(error: _): { return; } };
+    bool held = m.pictures().length() == 2 && m.pictures()[0].name() == "bricks" && m.pictures()[1].name() == ""
+        && sameBytes(a: m.pictures()[0].bytes(), b: pixelPng()) && sameBytes(a: m.pictures()[1].bytes(), b: brokenPng());
+    t.verdict(name: "ModelReader: each picture has the file's name for it, or none, and its own bytes", why: held ? "" : "they are held otherwise");
+    string maps = mapsOf(p: m.meshes()[0].primitives()[0]);
+    if (maps != "0 1 -1 -1 1 -1" || m.textures().length() != 2) {
+        t.verdict(name: "ModelReader: a normal map and an occlusion map of one texture name it both", why: "the maps are " + maps);
+        return;
+    }
+    ModelTexture laid = m.textures()[0];
+    bool sampled = laid.wrapS == TextureWrap::Clamp && laid.wrapT == TextureWrap::Mirror && laid.magnified == TextureFilter::Nearest
+        && laid.minified == TextureFilter::Linear && laid.levels == TextureLevels::Nearest && laid.uv == 1;
+    t.verdict(name: "ModelReader: a texture is read as its sampler says, wrap by wrap and filter by filter, at the set of coordinates it names",
+              why: sampled ? "" : "it is read otherwise");
+    // glTF's own order: scaled, turned a quarter (its rotation matrix is [cos, sin; -sin, cos]), then moved
+    TexturePlacement at = laid.placed;
+    bool placed = near(a: at.uFromU, b: 0.0) && near(a: at.uFromV, b: 3.0) && near(a: at.uAt, b: 0.25)
+        && near(a: at.vFromU, b: -2.0) && near(a: at.vFromV, b: 0.0) && near(a: at.vAt, b: 0.5);
+    t.verdict(name: "ModelReader: and laid as KHR_texture_transform says, scaled, turned and moved",
+              why: placed ? "" : "u is ${at.uFromU} u + ${at.uFromV} v + ${at.uAt}, v ${at.vFromU} u + ${at.vFromV} v + ${at.vAt}");
+    ModelTexture usual = m.textures()[1];
+    TexturePlacement own = usual.placed;
+    bool defaults = usual.picture == 1 && !usual.srgb && usual.wrapS == TextureWrap::Repeat && usual.wrapT == TextureWrap::Repeat
+        && usual.magnified == TextureFilter::Linear && usual.minified == TextureFilter::Linear && usual.levels == TextureLevels::Linear
+        && usual.uv == 0 && own.uFromU == 1.0 && own.uFromV == 0.0 && own.uAt == 0.0 && own.vFromU == 0.0 && own.vFromV == 1.0 && own.vAt == 0.0;
+    t.verdict(name: "ModelReader: one that names no sampler repeats, blended within and between its levels, laid as it is",
+              why: defaults ? "" : "it is read otherwise");
+    ModelMaps worn = m.meshes()[0].primitives()[0].maps();
+    t.verdict(name: "ModelReader: a normal map's scale and an occlusion map's strength are the file's",
+              why: worn.normalScaleX == 0.5 && worn.normalScaleY == 0.5 && worn.occlusionStrength == 0.25
+                   ? "" : "they are ${worn.normalScaleX}, ${worn.normalScaleY} and ${worn.occlusionStrength}");
+    t.verdict(name: "ModelReader: a primitive with a normal map and no tangents is given them",
+              why: m.meshes()[0].primitives()[0].attributeAt(name: "tangent") >= 0 ? "" : "it has none");
+
+    Model copied = copy m;
+    bool whole = copied.pictures().length() == 2 && sameBytes(a: copied.pictures()[1].bytes(), b: brokenPng()) && copied.pictures()[0].name() == "bricks"
+        && copied.textures().length() == 2 && copied.textures()[0].uv == 1 && mapsOf(p: copied.meshes()[0].primitives()[0]) == maps;
+    t.verdict(name: "Model: a copy holds its pictures, its textures and its primitives' maps", why: whole ? "" : "it holds otherwise");
+    DynamicArray<ModelPicture> taken = m.takePictures();
+    DynamicArray<uint8> file = taken[0].takeBytes();
+    t.verdict(name: "Model: its pictures taken out leave none, a picture's bytes likewise",
+              why: m.pictures().length() == 0 && taken.length() == 2 && file.length() == 70 && taken[0].bytes().length() == 0 ? "" : "some are left");
+    Model names = Model.namesOf(source: copied);
+    t.verdict(name: "Model: the names of one hold no picture", why: names.pictures().length() == 0 && names.textures().length() == 0 ? "" : "they do");
 }
 
 fn bool near(float32 a, float32 b) {
@@ -794,7 +872,7 @@ unsafe fn void modelTests(ref Tally t) {
     stripAndFanCases(t: t);
     unlitCases(t: t);
     mapCases(t: t);
-    undecodedCases(t: t);
+    textureCases(t: t);
     handedCases(t: t);
     copyCases(t: t, m: m);
 

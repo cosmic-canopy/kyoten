@@ -1,0 +1,39 @@
+// How a texture is read where a surface asks for a place on it (rendering.md § Decided, 2026-12-30, questions 61 and
+// 63): what is drawn past its edges, and how its texels are blended. A model's own textures carry what their file says of
+// each (`ModelTexture`).
+
+export { TextureWrap, TextureFilter, TextureLevels, TexturePlacement };
+
+// What is drawn past a texture's edges: it `Repeat`s, its edge is drawn on (`Clamp`), or it repeats `Mirror`ed, every
+// other one turned over. glTF's `REPEAT`, `CLAMP_TO_EDGE` and `MIRRORED_REPEAT`.
+type enum TextureWrap implements Sendable { Repeat, Clamp, Mirror }
+
+// How a texture's texels are blended where it is drawn: `Linear`, the four nearest mixed, or `Nearest`, the nearest alone,
+// for pixel art.
+type enum TextureFilter implements Sendable { Linear, Nearest }
+
+// Which of its smaller copies, its mip levels, a texture drawn small is read from: `Linear`, the two nearest its size
+// mixed, `Nearest`, the nearest alone, or `None`, it has none and the picture itself is read.
+type enum TextureLevels implements Sendable { Linear, Nearest, None }
+
+// How a texture is laid on a surface: what the surface's own coordinates, `u` across and `v` along, are made before the
+// texture is read there, scaled, turned and moved. By default they are left as they are.
+type value TexturePlacement implements Sendable {
+    // The texture's `u` is `uFromU` of the surface's u and `uFromV` of its v, moved by `uAt`; its `v` alike.
+    public float32 uFromU = 1.0;
+    public float32 uFromV = 0.0;
+    public float32 uAt = 0.0;
+    public float32 vFromU = 0.0;
+    public float32 vFromV = 1.0;
+    public float32 vAt = 0.0;
+
+    public default ctor plain() { }
+    public ctor of(float32 uFromU, float32 uFromV, float32 uAt, float32 vFromU, float32 vFromV, float32 vAt) {
+        this.uFromU = uFromU;
+        this.uFromV = uFromV;
+        this.uAt = uAt;
+        this.vFromU = vFromU;
+        this.vFromV = vFromV;
+        this.vAt = vAt;
+    }
+}

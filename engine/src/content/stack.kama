@@ -215,6 +215,7 @@ type resource Content {
     string assetHostSet = "";
     int32 assetTriesSet = 1;
     int64 assetApartSet = 0;
+    int32 backgroundThreadsSet = 0;
     SortedMap<string, BindingRecord> bindingsSet = SortedMap.empty();
     InputRecord inputSet = InputRecord.make();
     int32 zoneSizeSet = 64;
@@ -235,7 +236,7 @@ type resource Content {
     friend addSounds[soundSet, busSet];
     friend PartsReading[modelNamedBy];
     friend nextSoundLayer[soundSet, busSet];
-    friend readContent[titleSet, widthSet, heightSet, assetHostSet, assetTriesSet, assetApartSet, bindingsSet, inputSet, startSet, startFileSet, worldKeys, worldValues];
+    friend readContent[titleSet, widthSet, heightSet, assetHostSet, assetTriesSet, assetApartSet, backgroundThreadsSet, bindingsSet, inputSet, startSet, startFileSet, worldKeys, worldValues];
     friend addPrefab[prefabTrees, addChildren];
     friend addPlacedModel[prefabTrees];
     friend fillScene[sceneName, placementList, zoneSizeSet, layerAppearsSet];
@@ -275,6 +276,9 @@ type resource Content {
     // after a refused one in nanoseconds, 1 s by it; one fetch and no pause when no layer says.
     public const fn int32 assetTries() { return this.assetTriesSet; }
     public const fn int64 assetTriesApart() { return this.assetApartSet; }
+    // How many threads the game's long work runs on, the highest layer's `app.backgroundThreads` (frame-phases.md
+    // § Decided, 2026-12-27, question 11); 0 when no layer says, a quarter of the cores and at least one.
+    public const fn int32 backgroundThreads() { return this.backgroundThreadsSet; }
 
     // The start list: the prefabs every world starts with, the highest layer's `app.start`, replaced whole; none when no
     // layer writes one. And the file of the layer that wrote it, which a refusal names, "" for none.
@@ -1548,6 +1552,13 @@ fn Content readContent(const ref LayerStack stack, ref LoadRefusals no) {
                                 }
                                 case None: { }
                             };
+                        }
+                        case None: { }
+                    };
+                    match (a.backgroundThreads()) {
+                        case Some(value: n): {
+                            if (n < 1) { no.add(where: file, what: "`app.backgroundThreads` is ${n}: long work runs on at least one thread"); }
+                            else { c.backgroundThreadsSet = n; }
                         }
                         case None: { }
                     };

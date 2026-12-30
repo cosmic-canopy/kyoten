@@ -12,6 +12,8 @@
 //   other lowercased), the names the drawing reads.
 // - **Its material is the file's,** a `Material`, its colours in sRGB as a record writes one. A primitive the file
 //   gives no material holds glTF's own default, which the spec defines (question 34's settled items).
+// - **Its pictures are the file's,** still compressed, with the textures that read them, and each primitive says which
+//   it is painted with, its `maps` (rendering.md § Decided, 2026-12-30, question 61; model_pictures.kama).
 // - **A copy is spelled, `copy model`,** a deep one, which the render list carries when a model arrives, the world
 //   keeping its own (2026-12-24, question 45); a bare hand-off moves it, as a `DynamicArray`'s does. The platform takes
 //   a copy's arrays out (`take...`), each leaving an empty one, so they move into the library's with no copy; a
@@ -26,7 +28,7 @@
 // - **A mesh is found by its name:** `meshAt` answers -1 for a name the file does not hold. The build refuses a record
 //   naming one, or one the file holds twice (question 35).
 
-import { AssetKind, Material, std::collections::DynamicArray, std::memory::replace };
+import { AssetKind, Material, ModelMaps, ModelPicture, ModelTexture, std::collections::DynamicArray, std::memory::replace };
 
 export { Model, ModelMesh, ModelPrimitive, ModelAttribute, ModelTopology };
 
@@ -65,12 +67,13 @@ type resource ModelAttribute implements Sendable, Copyable<This>(bare: give) {
 }
 
 // One primitive of a mesh: its attributes, its indices (none when its vertices are drawn in order), how they are
-// joined, and its material.
+// joined, its material, and the maps that material is painted with.
 type resource ModelPrimitive implements Sendable, Copyable<This>(bare: give) {
     DynamicArray<ModelAttribute> attributeList = DynamicArray.empty();
     DynamicArray<uint32> indexList = DynamicArray.empty();
     ModelTopology joined = ModelTopology::Triangles;
     Material look;
+    ModelMaps painted = ModelMaps.none();
 
     public ctor of(DynamicArray<ModelAttribute> attributes, DynamicArray<uint32> indices, ModelTopology topology,
                    Material material) {
@@ -79,11 +82,21 @@ type resource ModelPrimitive implements Sendable, Copyable<This>(bare: give) {
         this.joined = topology;
         this.look = material;
     }
+    // ...painted with `maps`, textures of its model's.
+    public ctor mapped(DynamicArray<ModelAttribute> attributes, DynamicArray<uint32> indices, ModelTopology topology,
+                       Material material, ModelMaps maps) {
+        this.attributeList = give attributes;
+        this.indexList = give indices;
+        this.joined = topology;
+        this.look = material;
+        this.painted = maps;
+    }
     public ctor copy(ref This source) {
         this.attributeList = copy source.attributeList;
         this.indexList = copy source.indexList;
         this.joined = source.joined;
         this.look = source.look;
+        this.painted = source.painted;
     }
 
     public const fn const ref DynamicArray<ModelAttribute> attributes() { return this.attributeList; }
@@ -99,6 +112,8 @@ type resource ModelPrimitive implements Sendable, Copyable<This>(bare: give) {
     }
     public const fn ModelTopology topology() { return this.joined; }
     public const fn Material material() { return this.look; }
+    // What that material is painted with: places in its model's `textures()`.
+    public const fn ModelMaps maps() { return this.painted; }
 
     // Where the attribute of this name is in `attributes()`, or -1 when the primitive has none.
     public const fn isize attributeAt(const ref string name) {
@@ -142,17 +157,28 @@ type resource ModelMesh implements Sendable, Copyable<This>(bare: give) {
 
 type resource Model implements AssetKind<This>, Sendable, Copyable<This>(bare: give) {
     DynamicArray<ModelMesh> meshList = DynamicArray.empty();
+    DynamicArray<ModelPicture> pictureList = DynamicArray.empty();
+    DynamicArray<ModelTexture> textureList = DynamicArray.empty();
     bool named = false;
 
     // The files it reads: a GLB, or a glTF with its other files beside it.
     public comptime string extensions = "glb gltf";
 
     public ctor of(DynamicArray<ModelMesh> meshes) { this.meshList = give meshes; }
+    // ...painted with `textures`, each naming one of `pictures`.
+    public ctor pictured(DynamicArray<ModelMesh> meshes, DynamicArray<ModelPicture> pictures, DynamicArray<ModelTexture> textures) {
+        this.meshList = give meshes;
+        this.pictureList = give pictures;
+        this.textureList = give textures;
+    }
     public ctor copy(ref This source) {
         this.meshList = copy source.meshList;
+        this.pictureList = copy source.pictureList;
+        this.textureList = copy source.textureList;
         this.named = source.named;
     }
-    // `source`'s meshes by name, in its order, with no primitive: what is left of a model whose vertices were let go.
+    // `source`'s meshes by name, in its order, with no primitive and no picture: what is left of a model whose vertices
+    // were let go.
     public ctor namesOf(const ref Model source) {
         foreach (const ref ModelMesh m in source.meshList.iterConst()) {
             this.meshList.add(item: ModelMesh.of(name: copy m.name(), primitives: DynamicArray.empty()));
@@ -168,6 +194,15 @@ type resource Model implements AssetKind<This>, Sendable, Copyable<This>(bare: g
     public fn DynamicArray<ModelMesh> takeMeshes() {
         DynamicArray<ModelMesh> none = DynamicArray.empty();
         return replace(place: ref this.meshList, with: give none);
+    }
+
+    // The pictures its textures read, and those textures, which its primitives' `maps` name.
+    public const fn const ref DynamicArray<ModelPicture> pictures() { return this.pictureList; }
+    public const fn const ref DynamicArray<ModelTexture> textures() { return this.textureList; }
+    // Its pictures taken out, none left.
+    public fn DynamicArray<ModelPicture> takePictures() {
+        DynamicArray<ModelPicture> none = DynamicArray.empty();
+        return replace(place: ref this.pictureList, with: give none);
     }
 
     // Where the mesh of this name is in `meshes()`, the first of it, or -1 when the file holds none of it.

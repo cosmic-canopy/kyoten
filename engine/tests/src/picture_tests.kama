@@ -1,0 +1,286 @@
+// A model's pictures drawn (KYR-10, step 14; rendering.md § Decided, 2026-12-30, question 61): the drawing's materials
+// painted with them through kyoten::platform's `Pictures`, read back through the library's own types, and with no GPU, so
+// on every leg; then, natively, on a GPU a screen with no window asks for, a picture that does not decode said once with
+// its file, and one that does said nothing of.
+
+import { std::collections::DynamicArray, std::memory::Owned, std::memory::Shared, std::memory::sameObject, std::time::Instant,
+         std::time::monotonicNow, std::math::F32Vec3, std::math::F32Quat, std::math::F32Mat3,
+         kyoten::frame::RenderFrame, kyoten::frame::DrawnMesh, kyoten::frame::DrawnCamera, kyoten::frame::DrawnView, kyoten::frame::Handle,
+         kyoten::frame::Pose, kyoten::frame::WorldPlace, kyoten::frame::RelativePlace, kyoten::frame::ZoneCoord, kyoten::frame::Mesh,
+         kyoten::frame::MeshSource, kyoten::frame::Asset, kyoten::frame::Model, kyoten::frame::ModelMesh, kyoten::frame::ModelPrimitive,
+         kyoten::frame::ModelAttribute, kyoten::frame::ModelTopology, kyoten::frame::ModelMaps, kyoten::frame::ModelPicture,
+         kyoten::frame::ModelTexture, kyoten::frame::Material, kyoten::frame::Camera, kyoten::frame::TextureWrap,
+         kyoten::frame::TextureFilter, kyoten::frame::TextureLevels, kyoten::frame::TexturePlacement,
+         kyoten::platform::Drawing, kyoten::platform::Screen, kyoten::platform::Pictures, kyoten::platform::DecodedPictures,
+         kyoten::platform::Presented, kyoten::platform::FrameWrite,
+         graphics::Texture, graphics::TextureSource, graphics::ColorSpace, graphics::Wrapping, graphics::MagnificationTextureFilter,
+         graphics::MinificationTextureFilter, graphics::MeshStandardMaterial,
+         Tally, pixelPng, brokenPng, besideProgram };
+
+export { pictureTests };
+
+fn ModelPrimitive triangle(Material look, ModelMaps maps) {
+    DynamicArray<float32> at = DynamicArray.empty();
+    DynamicArray<float32> up = DynamicArray.empty();
+    DynamicArray<float32> uv = DynamicArray.empty();
+    for (isize i = 0; i < 3; i = i + 1) {
+        at.add(item: i == 1 ? 1.0 : 0.0); at.add(item: i == 2 ? 1.0 : 0.0); at.add(item: 0.0);
+        up.add(item: 0.0); up.add(item: 0.0); up.add(item: 1.0);
+        uv.add(item: i == 1 ? 1.0 : 0.0); uv.add(item: i == 2 ? 1.0 : 0.0);
+    }
+    DynamicArray<ModelAttribute> attributes = DynamicArray.empty();
+    attributes.add(item: ModelAttribute.of(name: "position", itemSize: 3, values: give at));
+    attributes.add(item: ModelAttribute.of(name: "normal", itemSize: 3, values: give up));
+    attributes.add(item: ModelAttribute.of(name: "uv", itemSize: 2, values: give uv));
+    return ModelPrimitive.mapped(attributes: give attributes, indices: DynamicArray.empty(), topology: ModelTopology::Triangles,
+                                 material: look, maps: maps);
+}
+
+fn Material rough(bool unlit) {
+    Material m = Material.default();
+    m.roughness = 0.75;
+    m.unlit = unlit;
+    return m;
+}
+
+// Maps of colour and normal at `color` and `normal`, the normal's slopes multiplied by `slopes`, and the rest at `rest`.
+fn ModelMaps mapsOf(int32 color, int32 normal, int32 rest, float32 slopes) {
+    ModelMaps m = ModelMaps.none();
+    m.color = color;
+    m.normal = normal;
+    m.roughness = rest;
+    m.metallic = rest;
+    m.occlusion = rest;
+    m.emissive = color;
+    m.normalScaleX = slopes;
+    m.normalScaleY = slopes;
+    m.occlusionStrength = 0.25;
+    return m;
+}
+
+// Texture `picture` read as colours, or as numbers.
+fn ModelTexture textureOf(int32 picture, bool srgb) {
+    ModelTexture m = ModelTexture.make();
+    m.picture = picture;
+    m.srgb = srgb;
+    return m;
+}
+
+// A model of one mesh of six triangles of one material: two painted alike; a third with its normal map read stronger; a
+// fourth with no map; a fifth unlit, painted with its colour; and a sixth with that colour's picture alone. Its pictures:
+// `bricks`, read as colours; `bumps`, read as numbers; and `both`, read as each.
+fn Model painted(DynamicArray<uint8> bricks) {
+    DynamicArray<ModelPrimitive> prims = DynamicArray.empty();
+    prims.add(item: triangle(look: rough(unlit: false), maps: mapsOf(color: 0, normal: 1, rest: 3, slopes: 0.5)));
+    prims.add(item: triangle(look: rough(unlit: false), maps: mapsOf(color: 0, normal: 1, rest: 3, slopes: 0.5)));
+    prims.add(item: triangle(look: rough(unlit: false), maps: mapsOf(color: 0, normal: 1, rest: 3, slopes: 1.0)));
+    prims.add(item: triangle(look: rough(unlit: false), maps: ModelMaps.none()));
+    ModelMaps colour = ModelMaps.none();
+    colour.color = 0;
+    prims.add(item: triangle(look: rough(unlit: true), maps: colour));
+    ModelMaps other = ModelMaps.none();
+    other.color = 2;
+    prims.add(item: triangle(look: rough(unlit: false), maps: other));
+    DynamicArray<ModelMesh> meshes = DynamicArray.empty();
+    meshes.add(item: ModelMesh.of(name: "wall", primitives: give prims));
+    DynamicArray<ModelPicture> pictures = DynamicArray.empty();
+    pictures.add(item: ModelPicture.of(name: "bricks", bytes: give bricks));
+    pictures.add(item: ModelPicture.of(name: "", bytes: pixelPng()));
+    pictures.add(item: ModelPicture.of(name: "both", bytes: pixelPng()));
+    DynamicArray<ModelTexture> textures = DynamicArray.empty();
+    ModelTexture laid = textureOf(picture: 0, srgb: true);
+    laid.wrapS = TextureWrap::Clamp;
+    laid.wrapT = TextureWrap::Mirror;
+    laid.magnified = TextureFilter::Nearest;
+    laid.minified = TextureFilter::Linear;
+    laid.levels = TextureLevels::Nearest;
+    laid.uv = 1;
+    laid.placed = TexturePlacement.of(uFromU: 2.0, uFromV: 3.0, uAt: 4.0, vFromU: 5.0, vFromV: 6.0, vAt: 7.0);
+    textures.add(item: laid);
+    textures.add(item: textureOf(picture: 1, srgb: false));
+    textures.add(item: textureOf(picture: 2, srgb: true));
+    textures.add(item: textureOf(picture: 2, srgb: false));
+    return Model.pictured(meshes: give meshes, pictures: give pictures, textures: give textures);
+}
+
+fn DrawnMesh drawn(uint32 who, uint32 slot, Optional<Material> own) {
+    Mesh m = Mesh.default();
+    m.source = MeshSource::Model(model: Asset::<Model>.at(slot: slot), mesh: 0);
+    F32Quat ahead = F32Quat.fromAxisAngle(axis: F32Vec3.of(x: 0.0, y: 1.0, z: 0.0), rad: 0.0);
+    WorldPlace centre = WorldPlace.make(zone: ZoneCoord.of(x: 0, y: 0, z: 0),
+                                        own: RelativePlace.of(position: F32Vec3.zero(), rotation: ahead, scale: F32Vec3.one()));
+    return DrawnMesh.of(entity: Handle.of(slot: who, generation: 0), place: centre, cuts: 0, mesh: m, material: own, entered: true);
+}
+
+fn RenderFrame listOf(bool whole) {
+    RenderFrame f = RenderFrame.make();
+    f.begin(whole: whole);
+    f.setZoneSize(metres: 16);
+    return f;
+}
+
+unsafe fn Drawing drawingOf(bool pictures) {
+    Drawing d = Drawing.make(target: Optional::None);
+    if (pictures) {
+        Owned<Pictures> through = new DecodedPictures.make(threads: 1);
+        d.picturesThrough(pictures: give through);
+    }
+    return d;
+}
+
+unsafe fn Optional<Shared<MeshStandardMaterial>> litPart(ref Drawing d, uint32 who, isize part) {
+    return d.standardAt(index: d.materialOfPart(entity: Handle.of(slot: who, generation: 0), part: part));
+}
+
+// What a library texture says of itself: its source's switches, then how it is read.
+unsafe fn string saysOf(const ref Texture t) {
+    const Shared<TextureSource> s = t.source();
+    isize bytes = s.file().length();
+    string file = "${bytes} bytes" + (s.isUnasked() ? ", not asked for" : "") + (s.keepsImage() ? ", kept" : ", let go") + (s.tellsFailure() ? ", told" : "");
+    string space = match (t.colorSpace()) { case SRGB: "srgb"; case _: "numbers"; };
+    string s1 = match (t.wrapS()) { case Repeat: "repeat"; case ClampToEdge: "clamp"; case MirroredRepeat: "mirror"; };
+    string s2 = match (t.wrapT()) { case Repeat: "repeat"; case ClampToEdge: "clamp"; case MirroredRepeat: "mirror"; };
+    string mag = t.magFilter() == MagnificationTextureFilter::Linear ? "linear" : "nearest";
+    string min = match (t.minFilter()) {
+        case Nearest: "nearest"; case NearestMipmapNearest: "nearest-nearest"; case NearestMipmapLinear: "nearest-linear";
+        case Linear: "linear"; case LinearMipmapNearest: "linear-nearest"; case LinearMipmapLinear: "linear-linear";
+    };
+    uint32 set = t.channel();
+    return file + ", " + space + ", " + s1 + " " + s2 + ", " + mag + " " + min + ", uv ${set}" + (t.flipY() ? ", flipped" : "")
+        + (t.generateMipmaps() ? ", levels made" : "") + (t.matrixAutoUpdate() ? ", its matrix its own" : "");
+}
+
+unsafe fn void drawnCases(ref Tally t) {
+    Drawing d = drawingOf(pictures: true);
+    RenderFrame list = listOf(whole: true);
+    list.addModel(slot: 6, model: painted(bricks: pixelPng()));
+    list.addModel(slot: 7, model: painted(bricks: pixelPng()));
+    list.addMesh(entry: drawn(who: 0, slot: 6, own: Optional::None));
+    list.addMesh(entry: drawn(who: 1, slot: 6, own: Optional::Some(value: rough(unlit: false))));
+    list.addMesh(entry: drawn(who: 2, slot: 7, own: Optional::None));
+    d.apply(list: ref list);
+    t.verdict(name: "Drawing: a model's pictures are taken from the list with it",
+              why: list.modelAt(index: 0).pictures().length() == 0 ? "" : "some are left");
+
+    Handle wall = Handle.of(slot: 0, generation: 0);
+    Handle own = Handle.of(slot: 1, generation: 0);
+    Handle other = Handle.of(slot: 2, generation: 0);
+    isize first = d.materialOfPart(entity: wall, part: 0);
+    isize second = d.materialOfPart(entity: wall, part: 1);
+    isize third = d.materialOfPart(entity: wall, part: 2);
+    isize plain = d.materialOfPart(entity: wall, part: 3);
+    t.verdict(name: "Drawing: two primitives painted alike draw with one material, one whose normal map is read stronger with another",
+              why: first >= 0 && first == second && third != first && plain != first && plain != third ? "" : "entries ${first}, ${second}, ${third} and ${plain}");
+    isize ownPart = d.materialOfPart(entity: own, part: 0);
+    isize otherPlain = d.materialOfPart(entity: other, part: 3);
+    t.verdict(name: "Drawing: a primitive with no map, another model's too, and an entity's own Material of the same numbers are one material",
+              why: plain >= 0 && ownPart == plain && otherPlain == plain ? "" : "entries ${plain}, ${ownPart} and ${otherPlain}");
+    t.verdict(name: "Drawing: two models painted alike draw with two, each its own pictures",
+              why: d.materialOfPart(entity: other, part: 0) != first ? "" : "they share entry ${first}");
+
+    match (litPart(d: d, who: 0, part: 0)) {
+        case Some(value: m): {
+            Optional<Shared<Texture>> color = m.map();
+            Optional<Shared<Texture>> bumps = m.normalMap();
+            Optional<Shared<Texture>> roughs = m.roughnessMap();
+            Optional<Shared<Texture>> metals = m.metalnessMap();
+            Optional<Shared<Texture>> shade = m.aoMap();
+            Optional<Shared<Texture>> glow = m.emissiveMap();
+            bool all = color.isSome() && bumps.isSome() && roughs.isSome() && metals.isSome() && shade.isSome() && glow.isSome();
+            t.verdict(name: "Drawing: a painted primitive's material has each of its six maps", why: all ? "" : "it lacks one");
+            if (!all) { return; }
+            string colorSays = match (color) { case Some(value: x): saysOf(t: x.deref()); case None: ""; };
+            t.verdict(name: "Drawing: a map is read as its texture says, its file kept until it is drawn, its pixels let go once they are up",
+                      why: colorSays == "70 bytes, not asked for, let go, srgb, clamp mirror, nearest linear-nearest, uv 1, levels made" ? "" : "it is " + colorSays);
+            F32Mat3 laid = match (color) { case Some(value: x): x.deref().matrix(); case None: F32Mat3.identity(); };
+            bool placed = laid.cols[0].x == 2.0 && laid.cols[1].x == 3.0 && laid.cols[2].x == 4.0
+                && laid.cols[0].y == 5.0 && laid.cols[1].y == 6.0 && laid.cols[2].y == 7.0 && laid.cols[2].z == 1.0;
+            t.verdict(name: "Drawing: and laid as its texture is placed", why: placed ? "" : "its matrix is otherwise");
+            string bumpSays = match (bumps) { case Some(value: x): saysOf(t: x.deref()); case None: ""; };
+            t.verdict(name: "Drawing: a normal map is read as numbers, by glTF's defaults where its texture says nothing",
+                      why: bumpSays == "70 bytes, not asked for, let go, numbers, repeat repeat, linear linear-linear, uv 0, levels made" ? "" : "it is " + bumpSays);
+            bool shared = match (color) {
+                case Some(value: x): match (glow) { case Some(value: y): sameObject(a: x, b: y); case None: false; };
+                case None: false;
+            };
+            t.verdict(name: "Drawing: two maps of one texture are one, uploaded once", why: shared ? "" : "they are two");
+            string roughSays = match (roughs) { case Some(value: x): saysOf(t: x.deref()); case None: ""; };
+            t.verdict(name: "Drawing: a picture read both as colours and as numbers keeps its pixels, since each is uploaded in its own time",
+                      why: roughSays == "70 bytes, not asked for, kept, numbers, repeat repeat, linear linear-linear, uv 0, levels made" ? "" : "it is " + roughSays);
+            t.verdict(name: "Drawing: its normal map's slopes and its occlusion's strength are the model's",
+                      why: m.normalScale().x == 0.5 && m.normalScale().y == 0.5 && m.aoMapIntensity() == 0.25 ? "" : "they are otherwise");
+        }
+        case None: { t.verdict(name: "Drawing: a painted primitive's material has each of its six maps", why: "it is not lit"); }
+    };
+    bool bare = match (litPart(d: d, who: 0, part: 3)) { case Some(value: m): m.map().isNone() && m.normalMap().isNone(); case None: false; };
+    t.verdict(name: "Drawing: a primitive with no map has none, though its model has pictures", why: bare ? "" : "it has one");
+    bool unlit = match (d.basicAt(index: d.materialOfPart(entity: wall, part: 4))) { case Some(value: b): b.map().isSome(); case None: false; };
+    t.verdict(name: "Drawing: an unlit primitive is painted with its colour", why: unlit ? "" : "it is not");
+
+    Drawing none = drawingOf(pictures: false);
+    RenderFrame again = listOf(whole: true);
+    again.addModel(slot: 6, model: painted(bricks: pixelPng()));
+    again.addMesh(entry: drawn(who: 0, slot: 6, own: Optional::None));
+    none.apply(list: ref again);
+    isize a = none.materialOfPart(entity: wall, part: 0);
+    isize b = none.materialOfPart(entity: wall, part: 3);
+    bool numbers = match (litPart(d: none, who: 0, part: 0)) { case Some(value: m): m.map().isNone(); case None: false; };
+    t.verdict(name: "Drawing: handed nothing that makes pictures textures, it draws a model's materials in their numbers alone",
+              why: a >= 0 && a == b && numbers ? "" : "entries ${a} and ${b}");
+}
+
+@compileFor(ARCH_WASM32)
+unsafe fn void toldCases(ref Tally t) { }
+
+// On a GPU: a picture asked for as it is drawn, and found not to decode, or to.
+@compileFor(!ARCH_WASM32)
+unsafe fn void toldCases(ref Tally t) {
+    Screen s = Screen.offscreen(width: 32, height: 32);
+    Owned<Pictures> through = new DecodedPictures.make(threads: 1);
+    s.picturesThrough(pictures: give through);
+    RenderFrame list = listOf(whole: true);
+    F32Quat ahead = F32Quat.fromAxisAngle(axis: F32Vec3.of(x: 0.0, y: 1.0, z: 0.0), rad: 0.0);
+    Pose eye = Pose.of(zone: ZoneCoord.of(x: 0, y: 0, z: 0), position: F32Vec3.of(x: 0.0, y: 0.0, z: 3.0), orientation: ahead);
+    list.addCamera(entry: DrawnCamera.of(entity: Handle.of(slot: 9, generation: 0), pose: eye, cuts: 0, camera: Camera.default(), entered: true));
+    list.addModel(slot: 6, model: painted(bricks: brokenPng()));
+    list.addMesh(entry: drawn(who: 0, slot: 6, own: Optional::None));
+    // one no mesh draws, so its picture is never asked for
+    list.addModel(slot: 7, model: painted(bricks: brokenPng()));
+    string path = besideProgram() + "/pictures-frame.png";
+    s.writeFrame(path: path);
+    DynamicArray<string> said = DynamicArray.empty();
+    bool refused = false;
+    bool written = false;
+    bool pending = true;
+    int32 after = 0;
+    Instant began = monotonicNow();
+    while (!refused && after < 3 && began.elapsed().asMillis() < 60000) {
+        DynamicArray<DrawnView> views = DynamicArray.empty();
+        Presented answered = s.present(list: ref list, views: views);
+        refused = match (answered) { case Refused: true; case _: false; };
+        for (isize i = 0; i < list.saidCount(); i = i + 1) {
+            uint32 slot = list.saidOfAt(index: i);
+            said.add(item: "${slot}: " + list.saidAt(index: i));
+        }
+        list.begin(whole: false);
+        if (pending) {
+            match (s.frameWritten()) {
+                case Written: { written = true; pending = false; }
+                case Failed: { pending = false; }
+                case Pending: { }
+            };
+        }
+        if (!pending) { after = after + 1; }
+    }
+    t.verdict(name: "Screen: a frame of a model's pictures is written once each is in", why: written ? "" : refused ? "it was refused" : "it was not written within 60 s");
+    isize n = said.length();
+    string all = "";
+    foreach (const ref string l in said.iterConst()) { all = all + (all.isEmpty() ? "" : " | ") + l; }
+    t.verdict(name: "Screen: a picture that does not decode is said once, by its name, of the file it came in, and one that does not at all",
+              why: n == 1 && all.startsWith(prefix: "6: its picture `bricks` does not decode, so it is drawn white: ") ? "" : "it said ${n}: " + all);
+}
+
+unsafe fn void pictureTests(ref Tally t) {
+    drawnCases(t: t);
+    toldCases(t: t);
+}

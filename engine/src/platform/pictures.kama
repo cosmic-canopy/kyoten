@@ -1,0 +1,150 @@
+// kyoten::platform's pictures (the first slice's step 14, KYR-10; rendering.md § Decided, 2026-12-30, question 61): the
+// files a game's surfaces are painted with, made `@kama/graphics`' textures, each decoded when it is first drawn.
+//
+// - **A contract, handed to the platform by the generated `run` of a game that reads models,** as a kind's reader is, so a
+//   game that reads none builds no decoder into its program: the hello cube's web code holds none.
+// - **Decoded on the program's background threads,** `@kama/graphics`' `WorkerThreads`, a quarter of the cores and at
+//   least one, or as many as the records' `app.backgroundThreads` says (frame-phases.md § Decided, 2026-12-27, question
+//   11; KYR-100). Each starts as a picture is handed to
+//   it, so a game whose models hold none runs none. On the web the browser
+//   decodes a JPEG and a worker of the page's transcodes a KTX2, and no thread is started.
+// - **What is drawn waits for its pictures:** a mesh is drawn once every picture its material reads is in, and a frame that
+//   is written (`--write-frame`) waits for them all.
+// - **Its pixels are let go once the GPU holds them,** as a model's vertices are (content-delivery-tool.md § Decided,
+//   2026-12-27, question 52): the file is read again where they are needed again. One read both as colours and as numbers,
+//   or with mip levels and without, is uploaded twice, at two times, so its pixels stay.
+// - **One that does not decode is said once, with its file,** and drawn as one white texel, so what it paints shows its
+//   material's own numbers. The library's own line, which names no file, is off.
+
+import { std::collections::DynamicArray, std::collections::Deque, std::memory::Shared, std::memory::Weak, std::math::F32Mat3, std::math::F32Vec3,
+         kyoten::frame::Model, kyoten::frame::ModelPicture, kyoten::frame::ModelTexture, kyoten::frame::RenderFrame,
+         kyoten::frame::TextureWrap, kyoten::frame::TextureFilter, kyoten::frame::TextureLevels,
+         graphics::Texture, graphics::TextureSource, graphics::ColorSpace, graphics::Wrapping, graphics::MagnificationTextureFilter,
+         graphics::MinificationTextureFilter, graphics::WorkerThreads, image::ImageError, image::Workers };
+
+export { Pictures, DecodedPictures };
+
+type contract Pictures for resource {
+    // The library's texture for each of `model`'s, in its order, its pictures taken out of it; `slot` is its file's.
+    fn DynamicArray<Shared<Texture>> texturesOf(uint32 slot, ref Model model);
+    // Each picture found not to decode since this was last asked, said to `into`.
+    fn void tell(ref RenderFrame into);
+}
+
+// A picture not known to decode yet: the file it came in, what it is called, and its source, while something draws it.
+type resource UntoldPicture {
+    uint32 slot = 0;
+    string called = "";
+    Weak<TextureSource> source;
+
+    public ctor of(uint32 slot, string called, Weak<TextureSource> source) {
+        this.slot = slot;
+        this.called = give called;
+        this.source = give source;
+    }
+
+    public const fn uint32 slotOf() { return this.slot; }
+    public const fn const ref string name() { return this.called; }
+    public unsafe fn Optional<Shared<TextureSource>> sourceNow() { return this.source.tryUpgrade(); }
+}
+
+type resource DecodedPictures implements Pictures {
+    Shared<WorkerThreads> threads;
+    Deque<UntoldPicture> untold = Deque.empty();
+
+    // Decoding on `threads` threads, or with 0 on a quarter of the cores.
+    public ctor make(int32 threads) {
+        if (threads > 0) {
+            Shared<WorkerThreads> asked = new WorkerThreads.of(threads: threads);
+            this.threads = give asked;
+        } else {
+            Shared<WorkerThreads> usual = new WorkerThreads.make();
+            this.threads = give usual;
+        }
+    }
+
+    public unsafe fn DynamicArray<Shared<Texture>> texturesOf(uint32 slot, ref Model model) {
+        DynamicArray<Shared<Texture>> out = DynamicArray.empty();
+        DynamicArray<ModelPicture> pictures = model.takePictures();
+        DynamicArray<Shared<TextureSource>> sources = DynamicArray.empty();
+        for (isize i = 0; i < pictures.length(); i = i + 1) {
+            Shared<TextureSource> s = new TextureSource.ofFile(file: pictures[i].takeBytes(), workers: Optional::Some(value: this.workers()));
+            s.tellsFailureMut() = false;
+            s.keepsImageMut() = readTwoWays(textures: model.textures(), picture: cast<int32>(i));
+            isize place = i + 1;
+            isize all = pictures.length();
+            string name = copy pictures[i].name();
+            string called = name.isEmpty() ? "its picture ${place} of ${all}, which has no name," : "its picture `" + name + "`";
+            this.untold.pushBack(item: UntoldPicture.of(slot: slot, called: give called, source: s.downgrade()));
+            sources.add(item: give s);
+        }
+        foreach (const ref ModelTexture m in model.textures().iterConst()) {
+            Shared<Texture> t = new Texture.sharing(source: copy sources[cast<isize>(m.picture)]);
+            // glTF's pictures have their first row at the top, where its texture coordinates start.
+            t.flipYMut() = false;
+            t.colorSpaceMut() = m.srgb ? ColorSpace::SRGB : ColorSpace::None;
+            t.wrapSMut() = libraryWrap(w: m.wrapS);
+            t.wrapTMut() = libraryWrap(w: m.wrapT);
+            t.magFilterMut() = m.magnified == TextureFilter::Linear ? MagnificationTextureFilter::Linear : MagnificationTextureFilter::Nearest;
+            t.minFilterMut() = libraryMinify(f: m.minified, levels: m.levels);
+            t.generateMipmapsMut() = m.levels != TextureLevels::None && !t.source().isData();
+            t.channelMut() = m.uv;
+            // column by column
+            t.matrixMut() = F32Mat3.fromCols(c0: F32Vec3.of(x: m.placed.uFromU, y: m.placed.vFromU, z: 0.0),
+                                             c1: F32Vec3.of(x: m.placed.uFromV, y: m.placed.vFromV, z: 0.0),
+                                             c2: F32Vec3.of(x: m.placed.uAt, y: m.placed.vAt, z: 1.0));
+            t.matrixAutoUpdateMut() = false;
+            out.add(item: give t);
+        }
+        return out;
+    }
+
+    public unsafe fn void tell(ref RenderFrame into) {
+        isize asked = this.untold.length();
+        for (isize i = 0; i < asked; i = i + 1) {
+            Optional<UntoldPicture> next = this.untold.popFront();
+            UntoldPicture p = match (give next) { case Some(value: x): give x; case None: { return; } };
+            Optional<Shared<TextureSource>> now = p.sourceNow();
+            // One nothing holds any more left with its model.
+            Shared<TextureSource> s = match (give now) { case Some(value: x): give x; case None: { continue; } };
+            if (s.isPending()) { this.untold.pushBack(item: give p); continue; }
+            Optional<ImageError> failed = s.failure();
+            match (failed) {
+                case Some(value: e): {
+                    string why = e.message();
+                    into.say(slot: p.slotOf(), what: p.name() + " does not decode, so it is drawn white: " + why);
+                }
+                case None: { }
+            };
+        }
+    }
+
+    unsafe fn Shared<Workers> workers() {
+        Shared<Workers> set = copy this.threads;
+        return set;
+    }
+}
+
+// Whether `textures` read the picture at `picture` in two ways a GPU holds apart: as colours and as numbers, or with mip
+// levels and without.
+fn bool readTwoWays(const ref DynamicArray<ModelTexture> textures, int32 picture) {
+    int32 ways = 0;
+    foreach (const ref ModelTexture m in textures.iterConst()) {
+        if (m.picture != picture) { continue; }
+        ways = ways | (1 << ((m.srgb ? 2 : 0) + (m.levels == TextureLevels::None ? 1 : 0)));
+    }
+    return (ways & (ways - 1)) != 0;
+}
+
+fn Wrapping libraryWrap(TextureWrap w) {
+    return match (w) { case Repeat: Wrapping::Repeat; case Clamp: Wrapping::ClampToEdge; case Mirror: Wrapping::MirroredRepeat; };
+}
+
+fn MinificationTextureFilter libraryMinify(TextureFilter f, TextureLevels levels) {
+    bool blended = f == TextureFilter::Linear;
+    return match (levels) {
+        case None: blended ? MinificationTextureFilter::Linear : MinificationTextureFilter::Nearest;
+        case Nearest: blended ? MinificationTextureFilter::LinearMipmapNearest : MinificationTextureFilter::NearestMipmapNearest;
+        case Linear: blended ? MinificationTextureFilter::LinearMipmapLinear : MinificationTextureFilter::NearestMipmapLinear;
+    };
+}

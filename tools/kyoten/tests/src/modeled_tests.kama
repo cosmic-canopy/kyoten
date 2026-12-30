@@ -10,7 +10,7 @@
 // barrel and a .gltf's crate, the .gltf naming its buffer and its image, each another file (2026-12-22, question 37).
 
 import { Tally, Setup, Ran, read, write, erase, eraseDir, ranAs, none, install, toTheGame, Silhouette, silhouetteAt,
-         Tint, tintAt, linesAfter, check, written, clipped, scaleIn,
+         Patch, quartersAt, Tint, tintAt, linesAfter, check, written, clipped, scaleIn,
          std::collections::DynamicArray, std::io::IoError, std::fs::readFile, std::fs::writeFile, std::fs::createDirAll,
          std::fs::rename };
 
@@ -137,10 +137,8 @@ unsafe fn void modeledTests(ref Tally t, ref Setup s) {
     // 2026-12-22, question 37).
     t.verdict(name: "modeled: natively, a .gltf whose buffer is another file is read with it, and its mesh drawn by the file's name",
               why: printed(ran: run, line: "mesh 8: model mesh crate"));
-    // The reader decodes no image, but the library reads the image's header for its type, a PNG's map named as kyoten's.
-    t.verdict(name: "modeled: and its image is handed to the reader with it, whose map is named a PNG's, not drawn yet",
-              why: run.says(what: "kyoten: content/models/split.gltf: glTF: /materials/0/pbrMetallicRoughness/baseColorTexture, a material's base color texture, is read but not drawn yet (kyoten: KYR-10's textures)")
-                   && !run.says(what: "could not read") ? "" : run.said());
+    t.verdict(name: "modeled: and its image is handed to the reader with it, nothing said of its map, which is drawn",
+              why: !run.says(what: "content/models/split.gltf") && !run.says(what: "could not read") ? "" : run.said());
     t.verdict(name: "modeled: the world asks for a model's files when it wants the model, and its trees need them",
               why: world.contains(substring: "this.wantFiles(slot: model_mesh.slot(), assets: assets);")
                    && world.contains(substring: "this.filesInto(slot: model_mesh.slot(), assets: assets, slots: ref slots);") ? "" : "it wants them otherwise");
@@ -351,6 +349,7 @@ unsafe fn void meshedTests(ref Tally t, ref Setup s) {
     placedCases(t: t, s: s, world: world, run: run);
     placedRefusals(t: t, s: s);
     meshedFrame(t: t, s: s, mode: "debug");
+    unpainted(t: t, s: s);
     Ran builtRelease = s.buildToPlay(game: "meshed", name: "release", release: true);
     ranAs(t: t, name: "meshed: natively, release: `kyoten build` builds it", r: builtRelease, want: 0, says: "");
     meshedFrame(t: t, s: s, mode: "release");
@@ -581,11 +580,56 @@ fn void heldMeshed(ref Tally t, const ref string leg, const ref string frame) {
     t.verdict(name: "meshed: ${leg}: the model's mesh is drawn, taller than it is wide as the barrel is, none of it the missing magenta",
               why: seen.read && shown > 1000 && tall * 4 > across * 5 && magenta == 0
                    ? "" : "${shown} pixels shown, ${across} across and ${tall} tall, ${magenta} magenta");
-    // The crate's front and top, 367 basis points of the frame on the Windows box's GPU.
-    Tint tint = tintAt(path: frame);
-    int64 wood = tint.woodBasisPoints();
+    // The crate's front, a square as wide as the two are, at the foot of what is drawn, painted with look.png: a quarter
+    // white, which leaves the wood, a quarter red to its right, and green and blue below them.
+    DynamicArray<Patch> front = quartersAt(path: frame, left: seen.left, top: seen.bottom + 1 - across, side: across);
+    if (front.length() != 4) {
+        t.verdict(name: "meshed: ${leg}: the .gltf's crate is drawn in its file's wood, its buffer handed in with it", why: "no crate is drawn");
+        return;
+    }
+    string is = colours(front: front);
     t.verdict(name: "meshed: ${leg}: the .gltf's crate is drawn in its file's wood, its buffer handed in with it",
-              why: tint.read && wood >= 100 ? "" : "${wood} basis points wood");
+              why: wooden(p: front[0]) ? "" : is);
+    // upright, and each colour of its own multiplied by the wood's
+    bool painted = front[1].red > front[1].green + 20 && front[1].red > front[1].blue + 20 && front[1].green < front[0].green - 20
+        && front[2].green > front[2].red + 20 && front[2].green > front[2].blue + 20 && front[2].red < front[0].red - 20
+        && front[3].blue > front[3].red + 10 && front[3].blue > front[3].green + 10 && front[3].light() < front[0].light() - 60;
+    t.verdict(name: "meshed: ${leg}: and painted with its picture, another file, upright and the right way round, each colour multiplied by its wood",
+              why: painted ? "" : is);
+}
+
+fn bool wooden(Patch p) { return p.red >= p.green + 15 && p.green >= p.blue + 15 && p.green * 2 >= p.red; }
+
+fn string colours(const ref DynamicArray<Patch> front) {
+    string s = "its front is";
+    foreach (const ref Patch p in front.iterConst()) { s = s + " (${p.red}, ${p.green}, ${p.blue})"; }
+    return s;
+}
+
+// A picture that does not decode (rendering.md § Decided, 2026-12-30, question 61), found as it is drawn: said once, with
+// its file, and the mesh it paints drawn in its material's own wood. Its bytes are zeroed past its header, then put back.
+unsafe fn void unpainted(ref Tally t, ref Setup s) {
+    string png = s.fixture(at: "meshed/content/models/look.png");
+    Result<DynamicArray<uint8>, IoError> was = readFile(path: png);
+    DynamicArray<uint8> own = match (give was) { case Ok(value: b): give b; case Err(error: e): DynamicArray.empty(); };
+    DynamicArray<uint8> spoiled = copy own;
+    // past the signature, the header's chunk and the data's length and name, 41 bytes
+    for (isize i = 41; i < spoiled.length() - 16; i = i + 1) { spoiled[i] = 0; }
+    Result<isize, IoError> wrote = writeFile(path: png, bytes: spoiled);
+    Ran run = s.play(game: "meshed", name: "debug", options: framed(s: s, frame: "unpainted", steps: 3));
+    Result<isize, IoError> restored = writeFile(path: png, bytes: own);
+    string line = "kyoten: content/models/split.gltf: its picture ";
+    ranAs(t: t, name: "meshed: a model whose picture does not decode is drawn all the same, the picture said with its file",
+          r: run, want: 0, says: line);
+    isize times = 0;
+    foreach (string l in run.said().split(separator: "\n")) { if (l.startsWith(prefix: line)) { times = times + 1; } }
+    t.verdict(name: "meshed: and once, whatever draws it, however many frames are drawn", why: times == 1 && !run.says(what: "@kama/graphics:") ? "" : run.said());
+    string frame = s.fixture(at: "meshed/out/frames/unpainted.png");
+    Silhouette seen = silhouetteAt(path: frame);
+    DynamicArray<Patch> front = quartersAt(path: frame, left: seen.left, top: seen.bottom + 1 - seen.across(), side: seen.across());
+    bool bare = front.length() == 4;
+    foreach (const ref Patch p in front.iterConst()) { if (!wooden(p: p)) { bare = false; } }
+    t.verdict(name: "meshed: and what it paints is drawn in its material's own numbers", why: bare ? "" : colours(front: front));
 }
 
 // meshed on the page in `browser`, debug or release (content-delivery-tool.md § Decided, 2026-12-26, question 50):

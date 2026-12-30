@@ -16,6 +16,8 @@
 // - **What a frame draws** (step 9's drawing part, rendering.md § Decided, 2026-12-03): the render list through the
 //   `Screen` made with the window, `@kama/graphics` on the window's GPU, or under `--no-window` on one it asks for
 //   itself, each view into a target of the app's size, a frame drawn only while it is read; none under `--no-draw`.
+//   A model's pictures are drawn through the `Pictures` the generated `run` of a game that reads models hands over
+//   (`picturesThrough`, rendering.md § Decided, 2026-12-30, question 61), kept until the `Screen` is made.
 // - **Input is the window's events as samples** (the first slice's step 8, KYR-54): a key, a mouse's button and its
 //   motion, a pad's button and a pad's connection, each at its event's time on the frame timestamp's base. A key's
 //   repeat is no sample, since the key was already down; a touch's and a pen's contacts wait for touch (WIN-11).
@@ -33,7 +35,7 @@ import { core::println, core::env::args, std::app::quit, std::time::Instant, std
          window::PointerKind, window::Pointer, window::Gamepad, window::Size, window::CursorMode as WindowCursor,
          kyoten::frame::Sample, kyoten::frame::Device, kyoten::frame::CursorMode, kyoten::frame::RenderFrame,
          kyoten::frame::DrawnView, kyoten::frame::FileReader, kyoten::frame::AnswerReader, kyoten::frame::FileAsk, kyoten::frame::FileArrival,
-         std::memory::Owned, Platform, Presented, FrameWrite, Screen, FileLoader, writeBytes };
+         std::memory::Owned, std::memory::replace, Platform, Pictures, Presented, FrameWrite, Screen, FileLoader, writeBytes };
 
 export { OpenPlatform, PadReadings, CursorAsk, pumpInto, askCursor, windowMode };
 
@@ -78,6 +80,8 @@ type resource OpenPlatform implements Platform {
     CursorAsk cursorAsk = CursorAsk.make(againAtOnce: true);
     // The files the game asks for, read through each source's reader (loader.kama).
     FileLoader files = FileLoader.empty();
+    // What makes its models' pictures textures, until the screen takes it.
+    Optional<Owned<Pictures>> pictures = Optional::None;
 
     public ctor make() { }
 
@@ -96,6 +100,7 @@ type resource OpenPlatform implements Platform {
         this.files = FileLoader.of(readers: give readers, reads: give reads, assetHost: assetHost, tries: tries,
                                    apart: apart);
     }
+    public fn void picturesThrough(Owned<Pictures> pictures) { this.pictures = Optional::Some(value: give pictures); }
     public unsafe fn void ask(FileAsk file) { this.files.ask(file: give file); }
     // A refused fetch's pause is counted on the platform's own clock.
     public unsafe fn void arrivals(ref Deque<FileArrival> into) { this.files.arrivals(into: into, now: this.now()); }
@@ -104,7 +109,8 @@ type resource OpenPlatform implements Platform {
         if (!openOn(slot: this.window, title: title, width: width, height: height, noWindow: noWindow, focused: focused)) {
             return false;
         }
-        screenFor(screen: this.screen, window: this.window, width: width, height: height, noWindow: noWindow, noDraw: noDraw);
+        screenFor(screen: this.screen, window: this.window, width: width, height: height, noWindow: noWindow, noDraw: noDraw,
+                  pictures: this.pictures);
         return true;
     }
     public unsafe fn bool pumped(ref DynamicArray<Sample> into) {
@@ -144,6 +150,8 @@ type resource OpenPlatform implements Platform {
     CursorAsk cursorAsk = CursorAsk.make(againAtOnce: false);
     // The files the game asks for, read through each source's reader (loader.kama).
     FileLoader files = FileLoader.empty();
+    // What makes its models' pictures textures, until the screen takes it.
+    Optional<Owned<Pictures>> pictures = Optional::None;
 
     public ctor make() { }
 
@@ -158,6 +166,7 @@ type resource OpenPlatform implements Platform {
                                int32 tries, int64 apart) {
         this.files = FileLoader.of(readers: give readers, reads: give reads);
     }
+    public fn void picturesThrough(Owned<Pictures> pictures) { this.pictures = Optional::Some(value: give pictures); }
     public unsafe fn void ask(FileAsk file) { this.files.ask(file: give file); }
     public unsafe fn void arrivals(ref Deque<FileArrival> into) { this.files.arrivals(into: into); }
     public unsafe fn bool openWindow(const ref string title, int32 width, int32 height, bool noWindow, bool noDraw,
@@ -165,7 +174,8 @@ type resource OpenPlatform implements Platform {
         if (!openOn(slot: this.window, title: title, width: width, height: height, noWindow: noWindow, focused: focused)) {
             return false;
         }
-        screenFor(screen: this.screen, window: this.window, width: width, height: height, noWindow: noWindow, noDraw: noDraw);
+        screenFor(screen: this.screen, window: this.window, width: width, height: height, noWindow: noWindow, noDraw: noDraw,
+                  pictures: this.pictures);
         return true;
     }
     public unsafe fn bool pumped(ref DynamicArray<Sample> into) {
@@ -192,22 +202,31 @@ type resource OpenPlatform implements Platform {
 }
 
 // The screen for a window just opened into `window`: on it, or with no window `width` × `height` offscreen; none under
-// `--no-draw`.
+// `--no-draw`. It takes `pictures`, where the game handed some.
 unsafe fn void screenFor(ref Optional<Screen> screen, const ref Optional<Window> window, int32 width, int32 height,
-                         bool noWindow, bool noDraw) {
+                         bool noWindow, bool noDraw, ref Optional<Owned<Pictures>> pictures) {
     if (noDraw) { return; }
     if (noWindow) {
         Screen made = Screen.offscreen(width: width, height: height);
+        handTo(screen: made, pictures: ref pictures);
         screen = Optional::Some(value: give made);
         return;
     }
     match (window) {
         case Some(value: w): {
             Screen made = Screen.onWindow(window: w);
+            handTo(screen: made, pictures: ref pictures);
             screen = Optional::Some(value: give made);
         }
         case None: { }
     };
+}
+
+// `pictures` taken and handed to `screen`, where there are some.
+unsafe fn void handTo(ref Screen screen, ref Optional<Owned<Pictures>> pictures) {
+    Optional<Owned<Pictures>> none = Optional::None;
+    Optional<Owned<Pictures>> handed = replace(place: ref pictures, with: give none);
+    match (give handed) { case Some(value: p): { screen.picturesThrough(pictures: give p); } case None: { } };
 }
 
 // The frame's list drawn on the screen, when there is one; with none, under `--no-draw`, nothing kept.

@@ -21,14 +21,14 @@
 //   Natively it is written as a PNG by `@kama/image`; on the web the browser's own encoder writes it, so the encoder
 //   adds nothing to a web build.
 
-import { core::println, std::collections::DynamicArray, std::memory::Shared,
+import { core::println, std::collections::DynamicArray, std::memory::Owned, std::memory::Shared,
          kyoten::frame::RenderFrame, kyoten::frame::DrawnView,
          gpu::Instance as GpuInstance, gpu::AdapterOptions, gpu::AdapterRequest, gpu::AdapterStatus, gpu::DeviceRequest,
          gpu::DeviceStatus, gpu::DeviceOptions, gpu::GpuError, gpu::PowerPreference,
          graphics::Renderer, graphics::RendererOptions, graphics::RenderTarget, graphics::View, graphics::PixelRead,
          graphics::PixelStatus, graphics::GpuState, graphics::RenderInfo, graphics::ViewDrawn,
          image::Image, window::Window,
-         Drawing, Presented, FrameWrite, writePng };
+         Drawing, Pictures, Presented, FrameWrite, writePng };
 
 export { Screen };
 
@@ -74,6 +74,9 @@ type resource Screen {
             case Err(error: e): { this.refuse(why: "no WebGPU instance: " + e.message()); }
         };
     }
+
+    // What makes the pictures of the models it draws the library's textures.
+    public fn void picturesThrough(Owned<Pictures> pictures) { this.drawing.picturesThrough(pictures: give pictures); }
 
     // This frame's list drawn, each camera's view as drawn added to `views`.
     public unsafe fn Presented present(ref RenderFrame list, ref DynamicArray<DrawnView> views) {

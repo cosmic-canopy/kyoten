@@ -10,7 +10,7 @@
 import { Tally, std::fs::readFile, std::fs::remove, std::fs::removeDirAll, std::io::IoError, std::app::Lifecycle, std::collections::DynamicArray, std::memory::Shared, std::time::Instant,
          std::time::Duration, std::time::monotonicNow, kyoten::frame::World, kyoten::frame::Time, kyoten::frame::Handoff, kyoten::frame::ActionList,
          kyoten::frame::InputSource, kyoten::frame::Sample, kyoten::frame::SampleKind, kyoten::frame::Device,
-         kyoten::platform::Platform, kyoten::platform::RunOptions, kyoten::platform::Presented, kyoten::platform::FrameWrite, kyoten::platform::RunOptionError,
+         kyoten::platform::Platform, kyoten::platform::Pictures, kyoten::platform::RunOptions, kyoten::platform::Presented, kyoten::platform::FrameWrite, kyoten::platform::RunOptionError,
          kyoten::platform::Ending, kyoten::platform::Play, kyoten::platform::runOptions, kyoten::platform::fixedTimestamp,
          kyoten::platform::OpenPlatform, kyoten::platform::pumpInto, kyoten::platform::PadReadings, window::Window,
          window::Event, window::Key, window::Pointer, window::PointerKind, window::PointerButton, window::PadButton,
@@ -348,6 +348,7 @@ type resource FakePlatform implements Platform {
     // is logged, and what the log says comes back.
     public fn void readThrough(DynamicArray<Owned<FileReader>> readers, Owned<AnswerReader> reads, const ref string assetHost,
                                int32 tries, int64 apart) { }
+    public fn void picturesThrough(Owned<Pictures> pictures) { }
     public fn void ask(FileAsk file) { this.log.derefMut().askedFor(slot: file.slot()); }
     public fn void arrivals(ref Deque<FileArrival> into) { this.log.derefMut().arrive(into: into); }
     // Counts the lights it is handed, and hands back its cameras' views when the log says so: player 1's views 0 and 1,

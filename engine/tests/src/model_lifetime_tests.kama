@@ -13,7 +13,7 @@ import { Tally, kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::Mode
          kyoten::frame::FileRead, kyoten::frame::FileAsk, kyoten::frame::FileWant, kyoten::frame::FileArrival,
          kyoten::frame::FileReader, kyoten::frame::AnswerReader, kyoten::frame::DrawnView, kyoten::frame::CursorMode,
          kyoten::frame::Sample, kyoten::frame::InputSource, kyoten::frame::ActionList,
-         kyoten::platform::Platform, kyoten::platform::Presented, kyoten::platform::FrameWrite, kyoten::platform::Drawing,
+         kyoten::platform::Platform, kyoten::platform::Pictures, kyoten::platform::Presented, kyoten::platform::FrameWrite, kyoten::platform::Drawing,
          kyoten::platform::Play, kyoten::platform::RunOptions, kyoten::platform::RunOptionError, kyoten::platform::Ending,
          std::app::Lifecycle, std::collections::DynamicArray, std::collections::Deque, std::collections::SortedMap,
          std::memory::Owned, std::memory::Shared };
@@ -364,6 +364,7 @@ type resource DrawingPlatform implements Platform {
     public fn void ended(uint8 code) { }
     public fn void readThrough(DynamicArray<Owned<FileReader>> readers, Owned<AnswerReader> reads, const ref string assetHost,
                                int32 tries, int64 apart) { }
+    public fn void picturesThrough(Owned<Pictures> pictures) { }
     public fn void ask(FileAsk file) { this.seen.derefMut().asked(slot: file.slot()); }
     public fn void arrivals(ref Deque<FileArrival> into) {
         foreach (uint32 slot in this.seen.derefMut().takeAnswered()) {

@@ -45,6 +45,7 @@ type resource AppRecord {
     @field(name: "start") Optional<DynamicArray<string>> startField = Optional::None;
     @field(name: "assetHost") Optional<string> assetHostField = Optional::None;
     @field(name: "assetRetry") Optional<AssetRetryRecord> assetRetryField = Optional::None;
+    @field(name: "backgroundThreads") Optional<int32> backgroundThreadsField = Optional::None;
     @field(name: "note", default) string noteField = "";
 
     public default ctor make() { }
@@ -63,6 +64,9 @@ type resource AppRecord {
     // How a web build tries a file again (question 31); None when this record says nothing of it, so a lower layer's
     // stands.
     public const fn Optional<AssetRetryRecord> assetRetry() { return this.assetRetryField; }
+    // How many threads its long work runs on, a picture's decoding first (frame-phases.md § Decided, 2026-12-27, question
+    // 11), 1 or more; None when this record says nothing of it: a quarter of the cores where no layer does.
+    public const fn Optional<int32> backgroundThreads() { return this.backgroundThreadsField; }
     public const fn const ref string note() { return this.noteField; }
 }
 

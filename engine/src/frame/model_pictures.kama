@@ -1,0 +1,77 @@
+// What a model file's materials are painted with (rendering.md § Decided, 2026-12-30, question 61): its pictures, each as
+// its file is, still compressed; its textures, each a picture and how it is read; and each primitive's maps, which name
+// textures by their place in the model's list.
+//
+// - **No picture is decoded here:** the platform decodes each when it is first drawn, so a slow one holds up no other
+//   file, and what a KTX2 becomes is the GPU's to say. A processor that reads a model sees a picture's file alone.
+// - **The numbers are the file's,** as `@kama/graphics`' glTF loader reads them, glTF's defaults written out.
+
+import { TextureWrap, TextureFilter, TextureLevels, TexturePlacement, std::collections::DynamicArray, std::memory::replace };
+
+export { ModelPicture, ModelTexture, ModelMaps };
+
+// One picture: its name, the file's for its texture or for it, else its path, "" where it has none, and its file's bytes, a
+// PNG's, a JPEG's or a KTX2's.
+type resource ModelPicture implements Sendable, Copyable<This>(bare: give) {
+    string pictureName = "";
+    DynamicArray<uint8> fileBytes = DynamicArray.empty();
+
+    public ctor of(string name, DynamicArray<uint8> bytes) {
+        this.pictureName = give name;
+        this.fileBytes = give bytes;
+    }
+    public ctor copy(ref This source) {
+        this.pictureName = copy source.pictureName;
+        this.fileBytes = copy source.fileBytes;
+    }
+
+    public const fn const ref string name() { return this.pictureName; }
+    public const fn const ref DynamicArray<uint8> bytes() { return this.fileBytes; }
+    // Its bytes taken out, none left.
+    public fn DynamicArray<uint8> takeBytes() {
+        DynamicArray<uint8> none = DynamicArray.empty();
+        return replace(place: ref this.fileBytes, with: give none);
+    }
+}
+
+// One texture: which of the model's pictures it is, and how it is read.
+type value ModelTexture implements Sendable {
+    public int32 picture = 0;
+    // Whether the picture holds colours, in sRGB, as a colour's and an emissive's does, or plain numbers, as the rest do.
+    public bool srgb = false;
+    public TextureWrap wrapS = TextureWrap::Repeat;
+    public TextureWrap wrapT = TextureWrap::Repeat;
+    // How its texels are blended where it is drawn larger than it is, and smaller.
+    public TextureFilter magnified = TextureFilter::Linear;
+    public TextureFilter minified = TextureFilter::Linear;
+    public TextureLevels levels = TextureLevels::Linear;
+    // Which of the primitive's sets of texture coordinates places it: 0 for `uv`, 1 for `uv1`.
+    public uint32 uv = 0;
+    // How it is laid on them: glTF's `KHR_texture_transform`.
+    public TexturePlacement placed = TexturePlacement.plain();
+
+    public default ctor make() { }
+}
+
+// A primitive's maps, each the place of a texture in the model's list, -1 where it has none; and how strongly two are read:
+// a normal map's slopes, multiplied by `normalScaleX` across and `normalScaleY` along, and an occlusion map's shade, from
+// 0, none, to 1.
+type value ModelMaps implements Sendable {
+    public int32 color = -1;
+    public int32 normal = -1;
+    // Read from its green, and `metallic` from its blue: glTF writes both in one picture.
+    public int32 roughness = -1;
+    public int32 metallic = -1;
+    // Read from its red.
+    public int32 occlusion = -1;
+    public int32 emissive = -1;
+    public float32 normalScaleX = 1.0;
+    public float32 normalScaleY = 1.0;
+    public float32 occlusionStrength = 1.0;
+
+    public default ctor none() { }
+
+    public const fn bool any() {
+        return this.color >= 0 || this.normal >= 0 || this.roughness >= 0 || this.metallic >= 0 || this.occlusion >= 0 || this.emissive >= 0;
+    }
+}

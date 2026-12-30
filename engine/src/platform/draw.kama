@@ -32,6 +32,12 @@
 //   it. Triangles are drawn, a strip or a fan among them as the list the reader made of it; lines and points are not
 //   drawn yet, which the loader says at load. A mesh whose model has not arrived draws nothing until it does, and a
 //   model read again is drawn anew by every mesh drawing it.
+// - **A model's pictures** (rendering.md § Decided, 2026-12-30, question 61): taken out of it with its arrays and made the
+//   library's textures by the `Pictures` the platform was handed, each decoded when it is first drawn. A primitive's
+//   material is painted with its maps, and shared with the primitives of its model painted alike, never with another
+//   model's; one with no map is shared by its numbers, as an entity's own `Material` is, which has none. Handed no
+//   `Pictures`, a drawing draws a model's materials in their numbers alone. What `Pictures` has to say, a picture that
+//   does not decode, is said to each list applied.
 // - **Each camera's view** comes back as its `DrawnView` once a render has drawn it: where it sits, its drawn size, its
 //   camera's pose, and the inverse of the projection it drew with. Into a target, the same answer is laid out with
 //   nothing drawn (`laidOutViews`, rendering.md § Decided, 2026-12-12), as the library's `Renderer::layout` says it.
@@ -51,7 +57,8 @@ import { std::collections::DynamicArray, std::memory::Shared, std::math::F32Vec2
          kyoten::frame::ModelTopology, kyoten::frame::MeshSource, kyoten::frame::Mesh, kyoten::frame::Asset,
          graphics::Material as LibraryMaterial, graphics::MeshStandardMaterial, graphics::MeshBasicMaterial, graphics::Color,
          graphics::Background,
-         graphics::ToneMapping, graphics::RenderTarget, graphics::Renderer, graphics::Side };
+         graphics::ToneMapping, graphics::RenderTarget, graphics::Renderer, graphics::Side, graphics::Texture,
+         kyoten::frame::ModelMaps, std::memory::Owned, Pictures };
 
 export { Drawing, drawnViewOf, poseMatrix, placeMatrix, cellOf, libraryColor };
 
@@ -134,16 +141,18 @@ type resource KeptMesh {
 }
 
 // A primitive of a model as kept: its geometry, built once from its arrays, none for one the library does not draw yet,
-// the file's material, and whether it has colours.
+// the file's material and what it is painted with, and whether it has colours.
 type resource KeptPrimitive {
     Optional<Shared<BufferGeometry>> shape = Optional::None;
     Material look;
     bool colours = false;
+    ModelMaps painted = ModelMaps.none();
 
-    public ctor make(Optional<Shared<BufferGeometry>> shape, Material look, bool colours) {
+    public ctor make(Optional<Shared<BufferGeometry>> shape, Material look, bool colours, ModelMaps painted) {
         this.shape = give shape;
         this.look = look;
         this.colours = colours;
+        this.painted = painted;
     }
 
     public const fn bool drawn() { return this.shape.isSome(); }
@@ -155,6 +164,7 @@ type resource KeptPrimitive {
     }
     public const fn Material material() { return this.look; }
     public const fn bool coloured() { return this.colours; }
+    public const fn ModelMaps maps() { return this.painted; }
 }
 
 // A mesh of a model as kept: its primitives, in the file's order.
@@ -168,14 +178,17 @@ type resource KeptModelMesh {
     public fn ref KeptPrimitive partAtMut(isize index) { return this.parts[index]; }
 }
 
-// A model as kept, at its file's slot: its meshes, which arrival of the drawing's it is, and the list it was last seen in.
+// A model as kept, at its file's slot: its meshes, the library's textures its primitives are painted with, which arrival
+// of the drawing's it is, and the list it was last seen in.
 type resource KeptModel {
     DynamicArray<KeptModelMesh> meshList = DynamicArray.empty();
+    DynamicArray<Shared<Texture>> textureList = DynamicArray.empty();
     uint32 arrival = 0;
     int64 seen = 0;
 
-    public ctor make(DynamicArray<KeptModelMesh> meshes, uint32 arrival, int64 seen) {
+    public ctor make(DynamicArray<KeptModelMesh> meshes, DynamicArray<Shared<Texture>> textures, uint32 arrival, int64 seen) {
         this.meshList = give meshes;
+        this.textureList = give textures;
         this.arrival = arrival;
         this.seen = seen;
     }
@@ -183,6 +196,7 @@ type resource KeptModel {
     public const fn isize meshCount() { return this.meshList.length(); }
     public const fn const ref KeptModelMesh meshAt(isize index) { return this.meshList[index]; }
     public fn ref KeptModelMesh meshAtMut(isize index) { return this.meshList[index]; }
+    public const fn DynamicArray<Shared<Texture>> textures() { return copy this.textureList; }
     public const fn uint32 arrivalOf() { return this.arrival; }
     public const fn int64 seenAt() { return this.seen; }
     public fn void seenIn(int64 list) { this.seen = list; }
@@ -276,24 +290,41 @@ type enum MadeMaterial {
     }
 }
 
+// A model's textures as one of its primitives is painted with them: which arrival of a model they are of, 0 where it is
+// painted with none, so two models' plain materials are still one, and its maps.
+type value WornMaps {
+    public uint32 arrival = 0;
+    public ModelMaps maps = ModelMaps.none();
+
+    public default ctor none() { }
+    public ctor of(uint32 arrival, ModelMaps maps) {
+        if (maps.any()) {
+            this.arrival = arrival;
+            this.maps = maps;
+        }
+    }
+}
+
 // One library material, shared by every entity whose `Material` holds the same numbers, multiplied by a primitive's
-// colours or not.
+// colours or not, and painted with the same textures or none.
 type resource KeptMaterial {
     Material value;
     bool colours = false;
+    WornMaps worn = WornMaps.none();
     Shared<LibraryMaterial> made;
     MadeMaterial typed;
     int32 users = 1;
 
-    public unsafe ctor make(Material value, bool colours, MadeMaterial made) {
+    public unsafe ctor make(Material value, bool colours, WornMaps worn, MadeMaterial made) {
         this.value = value;
         this.colours = colours;
+        this.worn = worn;
         this.made = made.material();
         this.typed = give made;
     }
 
-    public const fn bool holds(const ref Material other, bool colours) {
-        return this.colours == colours && sameMaterialAs(a: this.value, b: other);
+    public const fn bool holds(const ref Material other, bool colours, const ref WornMaps worn) {
+        return this.colours == colours && sameMaterialAs(a: this.value, b: other) && sameWorn(a: this.worn, b: worn);
     }
     public const fn Shared<LibraryMaterial> material() { return copy this.made; }
     public const fn Optional<Shared<MeshStandardMaterial>> standard() {
@@ -338,6 +369,7 @@ type resource Drawing {
     DynamicArray<Optional<KeptModel>> models = DynamicArray.empty();
     uint32 arrivals = 0;
     Optional<MissingMaterial> missingMade = Optional::None;
+    Optional<Owned<Pictures>> pictures = Optional::None;
     int64 lists = 0;
     int64 cutCount = 0;
 
@@ -352,6 +384,9 @@ type resource Drawing {
         this.box = give b;
         this.target = give target;
     }
+
+    // What makes a model's pictures the library's textures: with none, a model's materials are drawn in their numbers alone.
+    public fn void picturesThrough(Owned<Pictures> pictures) { this.pictures = Optional::Some(value: give pictures); }
 
     // `list` applied: each model it carries taken out of it and kept, and each mesh drawing a model read again drawn
     // anew; what entered or changed placed, each model a mesh of it draws that is not kept said back to it (`lack`), what
@@ -404,6 +439,7 @@ type resource Drawing {
             i = i + 1;
         }
         if (list.whole()) { this.sweep(); }
+        match (this.pictures) { case Some(value: p): { p.tell(into: ref list); } case None: { } };
         return remade && !list.whole();
     }
 
@@ -680,15 +716,20 @@ type resource Drawing {
         DynamicArray<Shared<BufferGeometry>> shapes = DynamicArray.empty();
         DynamicArray<Material> looks = DynamicArray.empty();
         DynamicArray<bool> tinted = DynamicArray.empty();
+        DynamicArray<WornMaps> worn = DynamicArray.empty();
+        DynamicArray<Shared<Texture>> textures = DynamicArray.empty();
         match (this.models[slot]) {
             case Some(value: model): {
                 if (mesh < 0 || mesh >= model.meshCount()) { return; }
+                textures = model.textures();
                 for (isize i = 0; i < model.meshAt(index: mesh).partCount(); i = i + 1) {
                     match (model.meshAtMut(index: mesh).partAtMut(index: i).geometry()) {
                         case Some(value: g): {
                             shapes.add(item: copy g);
                             looks.add(item: model.meshAt(index: mesh).partAt(index: i).material());
                             tinted.add(item: model.meshAt(index: mesh).partAt(index: i).coloured());
+                            ModelMaps maps = textures.length() > 0 ? model.meshAt(index: mesh).partAt(index: i).maps() : ModelMaps.none();
+                            worn.add(item: WornMaps.of(arrival: model.arrivalOf(), maps: maps));
                         }
                         case None: { }
                     };
@@ -698,8 +739,8 @@ type resource Drawing {
         };
         for (isize i = 0; i < shapes.length(); i = i + 1) {
             isize mat = match (wanted) {
-                case Some(value: v): this.sharedFor(value: v, colours: false);
-                case None: this.sharedFor(value: looks[i], colours: tinted[i]);
+                case Some(value: v): this.plainFor(value: v);
+                case None: this.sharedFor(value: looks[i], colours: tinted[i], worn: worn[i], textures: textures);
             };
             match (this.materialAt(index: mat)) {
                 case Some(value: drawnWith): {
@@ -730,6 +771,8 @@ type resource Drawing {
     unsafe fn void keepModel(uint32 slot, Model model) {
         isize at = cast<isize>(slot);
         grow(table: this.models, to: at);
+        DynamicArray<Shared<Texture>> textures = DynamicArray.empty();
+        match (this.pictures) { case Some(value: p): { textures = p.texturesOf(slot: slot, model: ref model); } case None: { } };
         DynamicArray<ModelMesh> taken = model.takeMeshes();
         DynamicArray<KeptModelMesh> kept = DynamicArray.empty();
         for (isize i = 0; i < taken.length(); i = i + 1) {
@@ -738,12 +781,12 @@ type resource Drawing {
             for (isize j = 0; j < prims.length(); j = j + 1) {
                 Material look = prims[j].material();
                 bool colours = prims[j].attributeAt(name: "color") >= 0;
-                parts.add(item: KeptPrimitive.make(shape: geometryOf(p: prims[j]), look: look, colours: colours));
+                parts.add(item: KeptPrimitive.make(shape: geometryOf(p: prims[j]), look: look, colours: colours, painted: prims[j].maps()));
             }
             kept.add(item: KeptModelMesh.make(parts: give parts));
         }
         this.arrivals = this.arrivals + 1;
-        KeptModel k = KeptModel.make(meshes: give kept, arrival: this.arrivals, seen: this.lists);
+        KeptModel k = KeptModel.make(meshes: give kept, textures: give textures, arrival: this.arrivals, seen: this.lists);
         Optional<KeptModel> entry = Optional::Some(value: give k);
         this.models[at] = give entry;
     }
@@ -890,7 +933,7 @@ type resource Drawing {
         if (index < 0 || index >= this.materials.length()) { return false; }
         match (this.materials[index]) {
             case Some(value: e): {
-                return match (material) { case Some(value: v): e.holds(other: v, colours: false); case None: false; };
+                return match (material) { case Some(value: v): e.holds(other: v, colours: false, worn: WornMaps.none()); case None: false; };
             }
             case None: { return false; }
         };
@@ -899,23 +942,31 @@ type resource Drawing {
     // The entry a mesh draws `material` with: the missing magenta for none, made the first time, else the table's.
     unsafe fn isize materialFor(const ref Optional<Material> material) {
         match (material) {
-            case Some(value: v): { return this.sharedFor(value: v, colours: false); }
+            case Some(value: v): { return this.plainFor(value: v); }
             case None: { }
         };
         if (this.missingMade.isNone()) { this.missingMade = Optional::Some(value: MissingMaterial.make()); }
         return Drawing::missing;
     }
 
-    // The material table's entry for `value`, multiplied by a primitive's colours when `colours` says so, one more user
-    // counted: the entry holding the same numbers, else a free entry, else a new one.
-    unsafe fn isize sharedFor(const ref Material value, bool colours) {
+    // The material table's entry for a `Material` of an entity's own, painted with nothing of a model's.
+    unsafe fn isize plainFor(const ref Material value) {
+        DynamicArray<Shared<Texture>> none = DynamicArray.empty();
+        return this.sharedFor(value: value, colours: false, worn: WornMaps.none(), textures: none);
+    }
+
+    // The material table's entry for `value`, multiplied by a primitive's colours when `colours` says so and painted with
+    // what `worn` names of `textures`, its model's, one more user counted: the entry holding the same, else a free entry,
+    // else a new one.
+    unsafe fn isize sharedFor(const ref Material value, bool colours, const ref WornMaps worn,
+                              ref DynamicArray<Shared<Texture>> textures) {
         isize free = -1;
         isize i = 0;
         while (i < this.materials.length()) {
             bool found = false;
             match (this.materials[i]) {
                 case Some(value: e): {
-                    if (e.holds(other: value, colours: colours)) {
+                    if (e.holds(other: value, colours: colours, worn: worn)) {
                         e.joined();
                         found = true;
                     }
@@ -930,7 +981,9 @@ type resource Drawing {
             this.materials.add(item: give none);
             free = this.materials.length() - 1;
         }
-        KeptMaterial kept = KeptMaterial.make(value: value, colours: colours, made: madeFor(value: value, colours: colours));
+        MadeMaterial made = madeFor(value: value, colours: colours);
+        if (worn.arrival > 0) { paint(made: made, maps: worn.maps, textures: textures); }
+        KeptMaterial kept = KeptMaterial.make(value: value, colours: colours, worn: worn, made: give made);
         Optional<KeptMaterial> entry = Optional::Some(value: give kept);
         this.materials[free] = give entry;
         return free;
@@ -1044,6 +1097,42 @@ unsafe fn MadeMaterial madeFor(const ref Material value, bool colours) {
     made.derefMut().vertexColorsMut() = colours;
     made.derefMut().sideMut() = librarySide(s: value.side);
     return MadeMaterial::Standard(material: give made);
+}
+
+// Whether two primitives are painted alike: with none of a model's textures, or with the same ones of the same model.
+fn bool sameWorn(const ref WornMaps a, const ref WornMaps b) {
+    if (a.arrival != b.arrival) { return false; }
+    return a.maps.color == b.maps.color && a.maps.normal == b.maps.normal && a.maps.roughness == b.maps.roughness
+        && a.maps.metallic == b.maps.metallic && a.maps.occlusion == b.maps.occlusion && a.maps.emissive == b.maps.emissive
+        && bitcast<uint32>(a.maps.normalScaleX) == bitcast<uint32>(b.maps.normalScaleX)
+        && bitcast<uint32>(a.maps.normalScaleY) == bitcast<uint32>(b.maps.normalScaleY)
+        && bitcast<uint32>(a.maps.occlusionStrength) == bitcast<uint32>(b.maps.occlusionStrength);
+}
+
+// `made` painted with `maps`, each a place in `textures`: an unlit one with its colour alone.
+unsafe fn void paint(ref MadeMaterial made, const ref ModelMaps maps, ref DynamicArray<Shared<Texture>> textures) {
+    match (made) {
+        case Standard(material: held): {
+            Shared<MeshStandardMaterial> m = copy held;
+            m.derefMut().mapMut() = textureAt(textures: textures, at: maps.color);
+            m.derefMut().normalMapMut() = textureAt(textures: textures, at: maps.normal);
+            m.derefMut().normalScaleMut() = F32Vec2.of(x: maps.normalScaleX, y: maps.normalScaleY);
+            m.derefMut().roughnessMapMut() = textureAt(textures: textures, at: maps.roughness);
+            m.derefMut().metalnessMapMut() = textureAt(textures: textures, at: maps.metallic);
+            m.derefMut().aoMapMut() = textureAt(textures: textures, at: maps.occlusion);
+            m.derefMut().aoMapIntensityMut() = maps.occlusionStrength;
+            m.derefMut().emissiveMapMut() = textureAt(textures: textures, at: maps.emissive);
+        }
+        case Basic(material: held): {
+            Shared<MeshBasicMaterial> m = copy held;
+            m.derefMut().mapMut() = textureAt(textures: textures, at: maps.color);
+        }
+    };
+}
+
+fn Optional<Shared<Texture>> textureAt(ref DynamicArray<Shared<Texture>> textures, int32 at) {
+    if (at < 0) { return Optional::None; }
+    return Optional::Some(value: copy textures[cast<isize>(at)]);
 }
 
 // The faces a `Material` draws, as the library's `Side`.

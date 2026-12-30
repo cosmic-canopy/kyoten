@@ -16,10 +16,11 @@
 //   library does not draw yet and a glTF rule the file breaks, each at its JSON pointer, is handed back a line each in
 //   `notices`, the loader's own printing off, and the loop says each with the file's path (content-delivery-tool.md
 //   § Decided, 2026-12-22, questions 39 and 40).
-// - **No image is decoded until step 14, textures, draws maps** (2026-12-25, question 47): the reader turns the
-//   library's `GLTFLoader.loadTextures()` off, so no material holds a map, and the library names each map it would have
-//   drawn, which the reader says in the library's words with kyoten's row where the library names its switch, no game
-//   reaching that.
+// - **Its pictures are kept as their files are** (rendering.md § Decided, 2026-12-30, question 61): the reader turns the
+//   library's `GLTFLoader.decodeImages()` off, so each map the library makes holds its picture's file, still compressed,
+//   which is copied out once a picture, with how each texture reads it, for the platform to decode when it is first
+//   drawn. So nothing is said here of a picture that does not decode. The library's rules hold: which maps it draws, one
+//   texture where two materials' are alike, and the tangents a normal map asks of a mesh that gives none.
 // - **A `.gltf`'s other files are handed in with it** (content-delivery-tool.md § Decided, 2026-12-22, question 37):
 //   its buffers and images, each by the name the model writes, which the parse asks its `Resolver` for, each one's bytes
 //   copied out as `Resolver.read` hands them back, owned. A GLB's buffers are its own. A file the build listed is never
@@ -28,12 +29,16 @@
 
 import { kyoten::frame::AssetReader, kyoten::frame::Model, kyoten::frame::ModelMesh, kyoten::frame::ModelPrimitive,
          kyoten::frame::ModelAttribute, kyoten::frame::ModelTopology, kyoten::frame::Material, kyoten::frame::Color,
-         kyoten::frame::Side as FrameSide, graphics::Side,
-         std::collections::DynamicArray, std::memory::Owned, std::memory::Shared, srgbOf,
+         kyoten::frame::Side as FrameSide, kyoten::frame::ModelMaps, kyoten::frame::ModelPicture, kyoten::frame::ModelTexture,
+         kyoten::frame::TextureWrap, kyoten::frame::TextureFilter, kyoten::frame::TextureLevels, kyoten::frame::TexturePlacement,
+         std::math::F32Mat3, std::math::F32Vec2, graphics::Side,
+         std::collections::DynamicArray, std::memory::Owned, std::memory::Shared, std::memory::sameObject, srgbOf,
+         graphics::Texture, graphics::TextureSource, graphics::ColorSpace, graphics::Wrapping, graphics::MagnificationTextureFilter,
+         graphics::MinificationTextureFilter,
          graphics::BufferGeometry, graphics::BufferAttribute, graphics::AttributeArray, graphics::MeshStandardMaterial,
          graphics::MeshBasicMaterial, graphics::loaders::GLTFLoader, graphics::loaders::GLTF, graphics::loaders::GLTFError,
          graphics::loaders::GLTFMesh, graphics::loaders::GLTFPrimitive, graphics::loaders::GLTFMode,
-         graphics::loaders::GLTFMaterial, graphics::loaders::GLTFNotDrawn, graphics::loaders::GLTFUndrawnReason,
+         graphics::loaders::GLTFMaterial, graphics::loaders::GLTFNotDrawn,
          graphics::loaders::GLTFIssue, graphics::loaders::Resolver, kyoten::frame::FilesNamed, std::io::IoError, std::io::IoErrorKind };
 
 export { ModelReader };
@@ -64,20 +69,23 @@ unsafe fn Result<Model, Owned<Error>> modelOf(const ref DynamicArray<uint8> byte
                                               ref DynamicArray<string> notices) {
     GLTFLoader loader = GLTFLoader.make();
     loader.printNoticesMut() = false;
-    loader.loadTexturesMut() = false;
+    loader.decodeImagesMut() = false;
     HandedFiles handed = HandedFiles.of(files: give files);
     Result<GLTF, GLTFError> parsed = loader.parse(bytes: bytes.view(), resolver: handed);
     match (give parsed) {
         case Ok(value: gltf): {
-            foreach (const ref GLTFNotDrawn undrawn in gltf.notDrawn().iterConst()) { notices.add(item: undrawnLine(undrawn: undrawn)); }
+            foreach (const ref GLTFNotDrawn undrawn in gltf.notDrawn().iterConst()) { notices.add(item: undrawn.message()); }
             foreach (const ref GLTFIssue issue in gltf.issues().iterConst()) { notices.add(item: issue.message()); }
             DynamicArray<ModelMesh> meshes = DynamicArray.empty();
+            PaintedWith painted = PaintedWith.none();
+            DynamicArray<GLTFMaterial> looks = gltf.materials();
+            for (isize i = 0; i < looks.length(); i = i + 1) { painted.wear(maps: mapsOf(m: ref looks[i], painted: painted)); }
             foreach (const ref GLTFMesh mesh in gltf.meshes().iterConst()) {
                 DynamicArray<ModelPrimitive> prims = DynamicArray.empty();
-                foreach (const ref GLTFPrimitive p in mesh.primitives().iterConst()) { prims.add(item: primitiveOf(p: p)); }
+                foreach (const ref GLTFPrimitive p in mesh.primitives().iterConst()) { prims.add(item: primitiveOf(p: p, looks: looks, painted: painted)); }
                 meshes.add(item: ModelMesh.of(name: mesh.name(), primitives: give prims));
             }
-            return Result::Ok(value: Model.of(meshes: give meshes));
+            return Result::Ok(value: Model.pictured(meshes: give meshes, pictures: painted.pictures(), textures: painted.textures()));
         }
         case Err(error: e): {
             Owned<Error> why = give e;
@@ -86,7 +94,82 @@ unsafe fn Result<Model, Owned<Error>> modelOf(const ref DynamicArray<uint8> byte
     };
 }
 
-unsafe fn ModelPrimitive primitiveOf(const ref GLTFPrimitive p) {
+// The textures a file's materials are painted with, and the pictures those read, each once, in the order they are met;
+// and each material's maps, in the file's order.
+type resource PaintedWith {
+    DynamicArray<Shared<TextureSource>> sources = DynamicArray.empty();
+    DynamicArray<Shared<Texture>> maps = DynamicArray.empty();
+    DynamicArray<ModelMaps> wornBy = DynamicArray.empty();
+
+    public ctor none() { }
+
+    // The next material's maps, and those of the material at `material`.
+    public fn void wear(ModelMaps maps) { this.wornBy.add(item: maps); }
+    public const fn ModelMaps mapsOf(isize material) { return this.wornBy[material]; }
+
+    // The place of `map` among its textures, one more the first time it is met; -1 for none.
+    public unsafe fn int32 placeOf(Optional<Shared<Texture>> map) {
+        Shared<Texture> t = match (give map) { case Some(value: x): give x; case None: { return -1; } };
+        for (isize i = 0; i < this.maps.length(); i = i + 1) {
+            if (sameObject(a: this.maps[i], b: t)) { return cast<int32>(i); }
+        }
+        this.maps.add(item: give t);
+        return cast<int32>(this.maps.length() - 1);
+    }
+
+    // Each texture as the frame tier's: its picture's place among those met, and how the file reads it.
+    public unsafe fn DynamicArray<ModelTexture> textures() {
+        DynamicArray<ModelTexture> out = DynamicArray.empty();
+        for (isize i = 0; i < this.maps.length(); i = i + 1) {
+            Shared<Texture> t = copy this.maps[i];
+            ModelTexture m = ModelTexture.make();
+            m.picture = this.pictureOf(source: t.source());
+            m.srgb = t.colorSpace() == ColorSpace::SRGB;
+            m.wrapS = wrapOf(w: t.wrapS());
+            m.wrapT = wrapOf(w: t.wrapT());
+            m.magnified = t.magFilter() == MagnificationTextureFilter::Linear ? TextureFilter::Linear : TextureFilter::Nearest;
+            m.minified = t.minFilter().linear() ? TextureFilter::Linear : TextureFilter::Nearest;
+            m.levels = levelsOf(f: t.minFilter());
+            m.uv = t.channel();
+            if (t.matrixAutoUpdate()) { t.updateMatrix(); }
+            F32Mat3 placed = t.matrix();
+            m.placed = TexturePlacement.of(uFromU: placed.cols[0].x, uFromV: placed.cols[1].x, uAt: placed.cols[2].x,
+                                           vFromU: placed.cols[0].y, vFromV: placed.cols[1].y, vAt: placed.cols[2].y);
+            out.add(item: m);
+        }
+        return out;
+    }
+
+    // The pictures the textures read, each file copied out once, by the name the library gives the first to read it.
+    public unsafe fn DynamicArray<ModelPicture> pictures() {
+        DynamicArray<ModelPicture> out = DynamicArray.empty();
+        for (isize i = 0; i < this.maps.length(); i = i + 1) {
+            Shared<TextureSource> s = this.maps[i].source();
+            if (this.pictureOf(source: copy s) < cast<int32>(out.length())) { continue; }
+            out.add(item: ModelPicture.of(name: this.maps[i].name(), bytes: copy s.file()));
+        }
+        return out;
+    }
+
+    // The place of `source` among the sources met, one more the first time.
+    unsafe fn int32 pictureOf(Shared<TextureSource> source) {
+        for (isize i = 0; i < this.sources.length(); i = i + 1) {
+            if (sameObject(a: this.sources[i], b: source)) { return cast<int32>(i); }
+        }
+        this.sources.add(item: give source);
+        return cast<int32>(this.sources.length() - 1);
+    }
+}
+
+fn TextureWrap wrapOf(Wrapping w) {
+    return match (w) { case Repeat: TextureWrap::Repeat; case ClampToEdge: TextureWrap::Clamp; case MirroredRepeat: TextureWrap::Mirror; };
+}
+
+fn TextureLevels levelsOf(MinificationTextureFilter f) {
+    return !f.mipmapped() ? TextureLevels::None : f.betweenLevelsLinear() ? TextureLevels::Linear : TextureLevels::Nearest;
+}
+
+unsafe fn ModelPrimitive primitiveOf(const ref GLTFPrimitive p, const ref DynamicArray<GLTFMaterial> looks, const ref PaintedWith painted) {
     const Shared<BufferGeometry> g = p.geometry();
     const GLTFMaterial look = p.material();
     DynamicArray<ModelAttribute> attributes = DynamicArray.empty();
@@ -94,8 +177,8 @@ unsafe fn ModelPrimitive primitiveOf(const ref GLTFPrimitive p) {
         attributes.add(item: attributeOf(name: name, a: g.deref().getAttribute(name: name)));
     }
     DynamicArray<uint32> indices = g.deref().hasIndex() ? indicesOf(a: g.deref().getIndex()) : DynamicArray.empty();
-    return ModelPrimitive.of(attributes: give attributes, indices: give indices, topology: topologyOf(mode: p.mode()),
-                             material: materialOf(m: look));
+    return ModelPrimitive.mapped(attributes: give attributes, indices: give indices, topology: topologyOf(mode: p.mode()),
+                                 material: materialOf(m: look), maps: mapsWorn(look: look, looks: looks, painted: painted));
 }
 
 fn ModelAttribute attributeOf(const ref string name, const ref BufferAttribute a) {
@@ -154,6 +237,41 @@ unsafe fn Material materialOf(const ref GLTFMaterial m) {
     };
 }
 
+// The maps of the material a primitive draws: the file's own object, so found among `looks`, all of them; none for glTF's
+// default, which is no material of the file's.
+unsafe fn ModelMaps mapsWorn(const ref GLTFMaterial look, const ref DynamicArray<GLTFMaterial> looks, const ref PaintedWith painted) {
+    for (isize i = 0; i < looks.length(); i = i + 1) { if (sameLook(a: looks[i], b: look)) { return painted.mapsOf(material: i); } }
+    return ModelMaps.none();
+}
+
+unsafe fn bool sameLook(const ref GLTFMaterial a, const ref GLTFMaterial b) {
+    return match (a) {
+        case Standard(material: x): match (b) { case Standard(material: y): sameObject(a: x, b: y); case Basic(material: _): false; };
+        case Basic(material: x): match (b) { case Basic(material: y): sameObject(a: x, b: y); case Standard(material: _): false; };
+    };
+}
+
+// What a file's material is painted with: a standard one's six maps, or an unlit one's colour, the one its extension keeps.
+unsafe fn ModelMaps mapsOf(ref GLTFMaterial m, ref PaintedWith painted) {
+    ModelMaps out = ModelMaps.none();
+    match (m) {
+        case Standard(material: s): {
+            out.color = painted.placeOf(map: s.map());
+            out.normal = painted.placeOf(map: s.normalMap());
+            out.roughness = painted.placeOf(map: s.roughnessMap());
+            out.metallic = painted.placeOf(map: s.metalnessMap());
+            out.occlusion = painted.placeOf(map: s.aoMap());
+            out.emissive = painted.placeOf(map: s.emissiveMap());
+            F32Vec2 slopes = s.normalScale();
+            out.normalScaleX = slopes.x;
+            out.normalScaleY = slopes.y;
+            out.occlusionStrength = s.aoMapIntensity();
+        }
+        case Basic(material: b): { out.color = painted.placeOf(map: b.map()); }
+    };
+    return out;
+}
+
 // An unlit material: its colour alone, `unlit`, every other field its default, since the extension's spec makes the
 // rest of glTF's lit model a fallback for a reader that does not draw it unlit.
 fn Material unlitOf(const ref MeshBasicMaterial m) {
@@ -176,17 +294,6 @@ fn Material standardOf(const ref MeshStandardMaterial m) {
     out.emissiveIntensity = m.emissiveIntensity();
     out.side = sideOf(s: m.side());
     return out;
-}
-
-// What the file holds that is not drawn, a line each, in the library's words: a map the library would have drawn,
-// `NotLoaded` since the reader turned its decode off, named as the library names what it does not draw yet, kyoten's
-// row where the library names its FEATURES row (content-delivery-tool.md § Decided, 2026-12-25, question 47); anything
-// else as the library says it.
-fn string undrawnLine(const ref GLTFNotDrawn undrawn) {
-    return match (undrawn.reason()) {
-        case NotYet: undrawn.message();
-        case NotLoaded: "glTF: " + undrawn.pointer() + ", " + undrawn.what() + ", is read but not drawn yet (kyoten: KYR-10's textures)";
-    };
 }
 
 // The faces a library material draws, as kyoten's `Material` says them.

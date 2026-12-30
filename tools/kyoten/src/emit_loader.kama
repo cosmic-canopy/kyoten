@@ -522,6 +522,10 @@ fn bool loaderImports(ref ImportSet names, const ref string game, const ref Dyna
     names.add(path: "kyoten::content::subjectOf");
     names.add(path: "kyoten::platform::Platform");
     names.add(path: "kyoten::platform::OpenPlatform");
+    if (readsPictures(s: s)) {
+        names.add(path: "kyoten::platform::Pictures");
+        names.add(path: "kyoten::platform::DecodedPictures");
+    }
     if (s.namesSounds()) {
         names.declare(name: "openSounds");
         names.add(path: "kyoten::audio::GameSounds");
@@ -1575,6 +1579,9 @@ fn string loaderStartWorld(const ref ImportSet names, const ref string game, con
     return t;
 }
 
+// Whether the game reads a kind that holds pictures, which its platform then decodes.
+fn bool readsPictures(const ref Schedule s) { return s.stores().contains(item: "kyoten::frame::Model"); }
+
 fn string loaderRun(const ref ImportSet names, const ref string game, const ref DynamicArray<Family> families, const ref SortedMap<string, string> worldFields,
                     const ref Schedule s, bool anyMade, bool holdsAssets, bool places) {
     string t = "";
@@ -1664,6 +1671,13 @@ fn string loaderRun(const ref ImportSet names, const ref string game, const ref 
         t = t + "    // 2026-12-27, question 52).\n";
         t = t + "    platform.readThrough(readers: stack.readers(), reads: world.reads(), assetHost: options.assetHostOr(records: content.assetHost()),\n";
         t = t + "                         tries: content.assetTries(), apart: content.assetTriesApart());\n";
+    }
+    if (readsPictures(s: s)) {
+        t = t + "    // The pictures of the models it draws, decoded as each is first drawn, on the game's background threads (rendering.md\n";
+        t = t + "    // § Decided, 2026-12-30, question 61).\n";
+        t = t + "    Owned<" + names.nameOf(path: "kyoten::platform::Pictures") + "> pictures = new " + names.nameOf(path: "kyoten::platform::DecodedPictures")
+            + ".make(threads: content.backgroundThreads());\n";
+        t = t + "    platform.picturesThrough(pictures: give pictures);\n";
     }
     t = t + "    int32 width = content.windowWidth();\n";
     t = t + "    int32 height = content.windowHeight();\n";

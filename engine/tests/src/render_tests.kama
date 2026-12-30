@@ -292,9 +292,15 @@ fn void modelListCases(ref Tally t) {
     bool lacking = list.lackedCount() == 2 && list.lackedAt(index: 0) == 9 && list.lackedAt(index: 1) == 4;
     t.verdict(name: "RenderFrame: each model the platform lacks is said back once, however many meshes draw it", why: lacking ? "" : "said otherwise");
 
+    list.say(slot: 4, what: "its picture `bricks` is drawn white");
+    list.say(slot: 9, what: "so is another");
+    bool said = list.saidCount() == 2 && list.saidOfAt(index: 0) == 4 && list.saidAt(index: 0) == "its picture `bricks` is drawn white"
+        && list.saidOfAt(index: 1) == 9 && list.saidAt(index: 1) == "so is another";
+    t.verdict(name: "RenderFrame: what the platform says of a model is said back at its slot, in order", why: said ? "" : "said otherwise");
+
     list.begin(whole: false);
-    t.verdict(name: "RenderFrame: begun for a frame, it carries no model, and none is lacked",
-              why: list.modelCount() == 0 && list.lackedCount() == 0 ? "" : "it carries one, or one is");
+    t.verdict(name: "RenderFrame: begun for a frame, it carries no model, none is lacked, and nothing is said",
+              why: list.modelCount() == 0 && list.lackedCount() == 0 && list.saidCount() == 0 ? "" : "it carries one, or one is");
 }
 
 fn void renderTests(ref Tally t) {

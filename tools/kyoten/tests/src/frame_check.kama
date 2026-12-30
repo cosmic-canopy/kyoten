@@ -6,7 +6,7 @@
 import { std::collections::DynamicArray, std::fs::readFile, std::io::IoError,
          image::Image, image::ImageError, image::PixelFormat, image::DecodeOptions, image::png::decode as pngDecode };
 
-export { FrameSeen, frameAt, framesApart, Tint, tintAt, Silhouette, silhouetteAt };
+export { FrameSeen, frameAt, framesApart, Tint, tintAt, Silhouette, silhouetteAt, Patch, quartersAt };
 
 type value FrameSeen {
     public bool read = false;
@@ -226,6 +226,56 @@ fn void outlined(const ref Image img, ref Silhouette seen) {
             at = at + 1;
         }
     };
+}
+
+// The mean colour of a part of a frame.
+type value Patch {
+    public int64 red = 0;
+    public int64 green = 0;
+    public int64 blue = 0;
+
+    public ctor of(int64 red, int64 green, int64 blue) { this.red = red; this.green = green; this.blue = blue; }
+
+    public const fn int64 light() { return this.red + this.green + this.blue; }
+}
+
+// The PNG at `path` read back, and the middle of each quarter of the square `side` pixels a side whose top left corner is
+// at `left` and `top`: above, left and right, then below; empty when it is missing, not a PNG or does not hold the square.
+fn DynamicArray<Patch> quartersAt(const ref string path, int64 left, int64 top, int64 side) {
+    DynamicArray<Patch> seen = DynamicArray.empty();
+    Optional<Image> img = rgbaAt(path: path);
+    match (give img) {
+        case Some(value: eight): {
+            int64 width = cast<int64>(eight.width());
+            if (left < 0 || top < 0 || side < 16 || left + side > width || top + side > cast<int64>(eight.height())) { return seen; }
+            int64 quarter = side / 2;
+            for (int64 q = 0; q < 4; q = q + 1) {
+                seen.add(item: patchOf(img: eight, left: left + (q % 2) * quarter + quarter / 4, top: top + (q / 2) * quarter + quarter / 4,
+                                       side: quarter / 2));
+            }
+        }
+        case None: { }
+    };
+    return seen;
+}
+
+fn Patch patchOf(const ref Image img, int64 left, int64 top, int64 side) {
+    int64 width = cast<int64>(img.width());
+    int64 r = 0;
+    int64 g = 0;
+    int64 b = 0;
+    borrow img.samples8() as px {
+        for (int64 y = top; y < top + side; y = y + 1) {
+            for (int64 x = left; x < left + side; x = x + 1) {
+                isize i = cast<isize>((y * width + x) * 4);
+                r = r + cast<int64>(px[i]);
+                g = g + cast<int64>(px[i + 1]);
+                b = b + cast<int64>(px[i + 2]);
+            }
+        }
+    }
+    int64 n = side * side;
+    return Patch.of(red: r / n, green: g / n, blue: b / n);
 }
 
 // The PNG at `path` read back and its blue and green measured; `read` false when it is missing or not a PNG.

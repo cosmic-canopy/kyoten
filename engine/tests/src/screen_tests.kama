@@ -11,7 +11,7 @@ import { std::collections::DynamicArray, std::time::Instant, std::time::monotoni
          kyoten::platform::Screen, kyoten::platform::Presented, kyoten::platform::FrameWrite,
          Tally };
 
-export { screenTests };
+export { screenTests, besideProgram };
 
 comptime int64 GPU_WAIT_MS = 30000;
 comptime int64 WRITE_WAIT_MS = 60000;

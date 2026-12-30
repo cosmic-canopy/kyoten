@@ -9,9 +9,11 @@
   kyoten says its notice with the file's path (kyoten's content-delivery-tool.md § Decided, 2026-12-22, question 39);
 - with --grid N, a "ground" mesh: an N x N grid of quads, (N+1)^2 vertices, for timing a parse.
 - with --gltf, writes <out>.gltf and <out>.bin beside it instead of one GLB;
-- with --image NAME, and --gltf, writes NAME beside it too, a 1 x 1 PNG, which "wood" reads as its base colour map,
-  so the .gltf names a buffer and an image, each another file (kyoten's content-delivery-tool.md § Decided, 2026-12-22,
-  question 37);
+- with --image NAME, and --gltf, writes NAME beside it too, a PNG, which "wood" reads as its base colour map, so the .gltf
+  names a buffer and an image, each another file (kyoten's content-delivery-tool.md § Decided, 2026-12-22, question 37).
+  The PNG is 32 x 32, a quarter of it a colour: white and red above, green and blue below; and each of the crate's faces
+  has texture coordinates that lay it whole and upright, so a frame says which way up and round it is drawn (kyoten's
+  rendering.md § Decided, 2026-12-30);
 - with --house, a house in place of the kit, whose nodes are a tree: two parts of one name, `wall`; a `door` with a `handle`
   under it; one with no name holding a `Lock.01`; one whose name holds a `/`; a lamp's and a camera's, which draw nothing;
   a second scene, `Night`, a `moon` with a `socket` under it that draws nothing, and a `star` under that; and a third,
@@ -19,7 +21,7 @@
   faint red one, a `Plan`, an orthographic camera's, and a `View`, a camera's 3 m in front of the board;
 - with --twice, names the plank `crate` too, a mesh name the file holds twice, which a record cannot place.
 
-Positions and normals are float32, indices uint32. Each mesh has a node of its own name in scene 0.
+Positions, normals and texture coordinates are float32, indices uint32. Each mesh has a node of its own name in scene 0.
 """
 import json
 import struct
@@ -27,12 +29,15 @@ import sys
 import zlib
 
 
-def png1x1(rgb):
-    # A 1 x 1 8-bit RGB PNG of one colour: its signature, IHDR, one IDAT and IEND, each chunk with its CRC.
+def quarters(side):
+    # A square 8-bit RGB PNG: its signature, IHDR, one IDAT and IEND, each chunk with its CRC.
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
-    ihdr = struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)
-    idat = zlib.compress(bytes([0]) + bytes(rgb))
+    ihdr = struct.pack(">IIBBBBB", side, side, 8, 2, 0, 0, 0)
+    half = side // 2
+    above = bytes([0]) + bytes((255, 255, 255)) * half + bytes((255, 0, 0)) * half
+    below = bytes([0]) + bytes((0, 255, 0)) * half + bytes((0, 0, 255)) * half
+    idat = zlib.compress(above * half + below * half)
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
 
 
@@ -54,6 +59,20 @@ def box(sx, sy, sz, oy=0.0):
             nor.append(n)
         idx += [base, base + 1, base + 2, base, base + 2, base + 3]
     return pos, nor, idx
+
+
+def upright(shape):
+    # A box's texture coordinates: each face the whole picture, its top at the face's top (the top's at the far edge, the
+    # bottom's at the near one), glTF's v running down.
+    out = []
+    pos, nor, _ = shape
+    wide = [max(abs(p[k]) for p in pos) for k in range(3)]
+    for (x, y, z), n in zip(pos, nor):
+        x, y, z = x / wide[0], y / wide[1], z / wide[2]
+        right, up = {(1, 0, 0): (-z, y), (-1, 0, 0): (z, y), (0, 1, 0): (x, -z), (0, -1, 0): (x, z), (0, 0, 1): (x, y),
+                     (0, 0, -1): (-x, y)}[n]
+        out.append(((right + 1) / 2, (1 - up) / 2))
+    return out
 
 
 def grid(n):
@@ -92,6 +111,11 @@ class Builder:
                                "min": mins, "max": maxs})
         return len(self.accessors) - 1
 
+    def vec2(self, items):
+        view = self._view(b"".join(struct.pack("<2f", *v) for v in items), 34962)
+        self.accessors.append({"bufferView": view, "componentType": 5126, "count": len(items), "type": "VEC2"})
+        return len(self.accessors) - 1
+
     def indices(self, items):
         data = struct.pack("<%dI" % len(items), *items)
         view = self._view(data, 34963)
@@ -101,9 +125,11 @@ class Builder:
     def points(self, pos):
         return {"attributes": {"POSITION": self.vec3(pos)}, "mode": 0}
 
-    def primitive(self, shape, material):
+    def primitive(self, shape, material, painted=False):
         pos, nor, idx = shape
         p = {"attributes": {"POSITION": self.vec3(pos), "NORMAL": self.vec3(nor)}, "indices": self.indices(idx)}
+        if painted:
+            p["attributes"]["TEXCOORD_0"] = self.vec2(upright(shape))
         if material is not None:
             p["material"] = material
         return p
@@ -126,7 +152,7 @@ def main():
                                                  "roughnessFactor": 0.5}},
     ]
     meshes = [
-        {"name": "crate", "primitives": [b.primitive(box(1, 1, 1), 0)]},
+        {"name": "crate", "primitives": [b.primitive(box(1, 1, 1), 0, painted=as_gltf and bool(image))]},
         {"name": "barrel", "primitives": [b.primitive(box(0.8, 1.2, 0.8), 1), b.primitive(box(0.9, 0.1, 0.9, 0.65), 2)]},
         {"name": "plank", "primitives": [b.primitive(box(2, 0.1, 0.3), None)]},
         {"name": "dust", "primitives": [b.points([(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)])]},
@@ -195,7 +221,7 @@ def main():
             doc["textures"] = [{"source": 0}]
             materials[0]["pbrMetallicRoughness"]["baseColorTexture"] = {"index": 0}
             folder = stem.replace("\\", "/").rsplit("/", 1)[0] if "/" in stem.replace("\\", "/") else "."
-            open(folder + "/" + image, "wb").write(png1x1((153, 102, 51)))
+            open(folder + "/" + image, "wb").write(quarters(32))
         open(stem + ".gltf", "wb").write(json.dumps(doc, indent=1).encode() + b"\n")
         open(stem + ".bin", "wb").write(bytes(b.bin))
         return
