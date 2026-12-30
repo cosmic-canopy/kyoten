@@ -3258,6 +3258,39 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's session of 2026-12-30** (`@kama/audio`'s AUD-30, its step 7, the rest of spatial sound: laid out in eight
+parts, three of them built; the owner's plan approved, and two questions answered). **A sound near the listener, or above or
+below, is heard in both ears.**
+- **What was wrong.** A placed sound's left and right came from its bearing alone, so a footstep 20 cm to the side and
+  1.6 m below the camera played in one ear, and a sound passing close by jumped from ear to ear.
+- **The owner's answers** ([design/audio.md](design/audio.md) § Decided, 2026-12-30): a sound narrows toward the middle by
+  how near it is and by how far above or below, on by default ("Both, on by default (Recommended)"); and a page to judge
+  such settings by ear comes right after ("Right after near sounds (Recommended)").
+- **Built in the package,** each test-first, 166 mutations of the three, all caught:
+  - the narrowing (kama-audio `813dd26`), `nearSpread` and `heightSpread` in a sound's record;
+  - the listening bench (`ee115fb`, `3f9ad4c`), its `examples/bench`: four sounds dragged around a listener seen from
+    above, with the settings and each sound's level in each ear. Settings change as a sound plays;
+  - a sound held at its `maxDistance` (`9cc960e`), which Web Audio's two usual falloffs ignore, so a sound can be heard
+    across a level at a level of its own.
+- **kyoten takes the first two** (`e5cc2fa`): no line of the engine changed, since a sound's record is the package's own.
+  The engine's 2,268 cases and `physics_jolt`'s 80, natively in debug, and the tool's native fixtures, fps and the hello
+  cube among them, none failed once `sounding`'s levels within 2 m were worked out again by hand. fps is 117 B more, and
+  sounds as it did, placing none of its sounds. physics_jolt's locks name `@kama/jolt` 0.1.4, on the registry.
+- **`@kama/graphics`' gate at `265a3ac` passed on this Mac,** natively and in both browsers, debug and release, 8,877
+  checks in its web half and none failed: the run the Linux box asked of a Mac, automatic instancing's first here.
+- **For whoever moves `@kama/graphics`' line:** fps's web record, `cb18023`, already holds instancing and near sounds
+  together, measured at graphics `b47ac78`, so it needs no raise for it. The hello cube's here does.
+- **CI was not read.** GitHub gave no runner to kyoten's run on `e5cc2fa` (52827624354) nor to kama-audio's on `9cc960e`
+  (52828691533) while the session lasted.
+- **The next session starts here:**
+  - *First,* read those two runs, and record kama-audio's instruction counts from its Linux job.
+  - *The owner's ear,* on headphones, before more is built on the defaults: the bench is opened for them, and says whether
+    2 and 1 are right. Nothing has played aloud.
+  - *Then the package again,* `../kama-audio/AGENTS.audio.md` § Where things stand, its **Next**: step 7 from 7d on, a sound
+    that faces one way, then air and walls muffling a sound, Doppler, and several listeners.
+  - kyoten's next commit that is not docs alone moves `.siblings`' `@kama/audio` line to `9cc960e` or later, which changes
+    nothing a game hears unless it sets a `maxDistance`.
+
 **The Mac's session of 2026-12-29, its second** (KYR-15's last part, sound in the FPS demo: "make simple ones for now, we
 can replace them later"). **The FPS demo's player is heard:** a footstep for each stride of 1.8 m, the jump and the
 landing, natively and on the page, which ends KYR-15's first version.
