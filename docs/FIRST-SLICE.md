@@ -9295,7 +9295,8 @@ depth-first through the cube.
     model placed, its nodes its entity's children, with its collision.
 14. **Textures:** GFX-2's KTX2 and images, on `@kama/image`'s IMG-4 and IMG-5.
     **Then fps's first weapon and targets** (KYR-65; the owner, 2026-12-28), before step 15 and slice B, on a ray query
-    of `kyoten::physics`' own.
+    of `kyoten::physics`' own (physics.md and examples.md § Decided, 2026-12-31). **Then creating and destroying entities**
+    (KYR-105; the owner, 2026-12-31), before slice B.
 15. **The scale and A2's measurement:** GFX-2's instancing and culling, on `@kama/gpu`'s GPU-6 and GPU-7, and the
     display's rate held on the reference machines with frame time per phase reported, A1's numbers still holding.
 

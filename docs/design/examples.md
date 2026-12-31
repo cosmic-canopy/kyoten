@@ -358,3 +358,24 @@ KYR-29 and KYR-40.
     a game that shoots.
   - **What it does not change:** the gate is still slices A and B (question 2), and the arena's sound, HUD and bots stay
     where they are.
+- **2026-12-31, the owner: question 67, (A), fps's first targets and what the player sees** (the 113th session, asked in full
+  in the chat with physics questions 65 and 66 and components' 68: "All as recommended").
+  - **Plates and loose props.** Steel plates fall when hit, ring, and stand again after about two seconds. Some of the yard's
+    crates and drums are loose, so a shot shoves them, and so does the player: each writes a lighter density, since a 1 m
+    crate weighs a tonne by default (physics question 19).
+  - **What the player holds and sees:** a low-poly gun held in view, made by script as the yard's kit is, a shot's sound, and
+    a small bright dot fixed ahead of the camera as the crosshair. **The dot is a stopgap,** and KYR-16's HUD replaces it.
+  - **Why no marks or sparks yet:** a game cannot create or destroy an entity while it runs until KYR-105, which comes
+    right after ([components.md](components.md) § Decided, 2026-12-31).
+  - **Rejected:** (B), loose props alone, where a hit is hard to read and nothing stands again; and (C), targets with
+    health that vanish, which wait for KYR-105.
+  - **Settled with it and reported, for the owner to object to:**
+    - **The shot starts at the player's simulated head, straight ahead,** not at the gun's muzzle or the drawn camera, so a
+      replay or a server gets the same shot from the same inputs. The view as drawn may differ from it by up to one step.
+      Unity's FPSSample fires from its predicted state's eye the same way (`Ability_AutoRifle.cs`), while Godot's TPS demo
+      casts from its camera through the crosshair, then sends a body from the muzzle (`player_input.gd`).
+    - **A target takes the hit as the game's own component,** sent to it, and answers on the next step. The engine has no
+      notion of damage. FPSSample adds a damage event to a buffer on the entity it struck, and Unreal calls the actor's
+      `TakeDamage`.
+    - **Firing is the left mouse button or the right trigger,** one shot a press. On the web, the click that locks the
+      cursor must not also fire, which a case holds.

@@ -537,7 +537,8 @@ from the code; decided the same day: § Decided, 2026-12-18, questions 37 and 38
       both directions agree, as Jolt's mask filter and bevy_rapier's default rule have it. Both forms are built on
       Jolt's mask filter; how many layers a backend holds is measured when built.
       - **Layers decide what physically touches what,** the contacts the solver resolves, and nothing else. A ray names
-        the layers it can hit, and what a hit does is the game's: damage, a push (question 18) as strong as the shot, a
+        the layers it can hit (narrowed 2026-12-31 by question 66: it is cast as one collision layer, whose row says what it
+        meets), and what a hit does is the game's: damage, a push (question 18) as strong as the shot, a
         flinch, or a ragdoll (question 21). An enemy's hit boxes, kinematic bodies its animation moves each step, sit on
         a layer that touches nothing and that rays hit, so a swinging arm never shoves or traps the player and
         neighbouring bones never fight. The question's first example said shots "must not shove the player", which the
@@ -2026,6 +2027,49 @@ from the code; decided the same day: § Decided, 2026-12-18, questions 37 and 38
     sharpened, as two of the physics' were. **The tool's 24 are each caught too,** two by cases added since: a model that
     collides nested in another is one body with it, the outer one's, and a model of which one part collides, one a record
     names, has a body.
+- **2026-12-31, the owner: questions 65 and 66, each (A), a ray asked of the physics world** (the 113th session, asked in
+  full in the chat as fps's first weapon was laid out from the code: "All as recommended"). Questions 67 and 68, asked
+  with them, are [examples.md](examples.md)'s and [components.md](components.md)'s.
+  65. **Question 65, (A): a processor asks by a direct call, answered at once.** It takes the ray query by `const ref`, a
+      contract of the world tier that physics implements (architecture.md § Decided, 2026-11-04), as it takes
+      `CurrentValue<C>`, so AI and audio ask without importing physics. A call gives where the ray starts, its direction,
+      its range, the collision layer it is cast as, and an entity to ignore, whose body and every body below it the ray
+      passes: a ray from the player's head starts inside the player's own body.
+      - **What it sees is the bodies as they are when it is asked:** in Constraints, ordered after physics, as this step
+        left them; in Update, as the last step did. One in Constraints with no order against physics' writers is refused
+        at build, naming the fix, as any two processors that conflict are.
+      - **Rejected:** (B), a component physics fills once a step, as Godot's `RayCast3D` and Avian's `RayCaster` are: it is
+        cast every step whether or not anyone fires, and a shotgun's eight pellets take eight; and (C), both, since a game
+        writes (B) as a short processor over (A), and kyoten keeps one way to do a thing.
+  66. **Question 66, (A): a ray is cast as one collision layer, and the collision matrix alone says what it meets.** The
+      game adds a row, `{ "name": "Shot", "meets": ["Default", "Enemy"] }`, which no body need be in, and the weapon's
+      record names it. A flying projectile can be in the same one. It narrows question 20's "a ray names the layers it can
+      hit", as question 35 narrowed a body's. A game that names no collision layer casts as `Default`, which meets
+      everything.
+      - **Rejected:** (B), a list of collision layers on each weapon, Unity's and Godot's mask: a collision layer added
+        later is missed, silently, by every weapon whose list nobody updated, question 35's reason; and (C), both. What
+        (A) costs is a row of the matrix for each distinct kind of ray.
+  - **The peers, read at source this session, but where said:**
+
+    | Engine | How a ray is asked | What it meets | Keeping the shooter out | What a hit names |
+    |---|---|---|---|---|
+    | Unity 6000 | `Physics.Raycast` | a layer mask on the call | the mask; a collider the ray starts inside is not met | the collider and its rigidbody |
+    | Unity Physics (ECS) 1.4 | `CollisionWorld.CastRay` | a `CollisionFilter`, `BelongsTo` and `CollidesWith`: "Both objects must want to collide with each other" | none seen | the body's entity, and a `ColliderKey` for the part |
+    | Unreal 5.9, its documentation | `LineTraceSingleByChannel`, `ByObjectType`, `ByProfile` | what "RESPONDS to the given TraceChannel", or a set of object types | a list of actors | the actor, the component, the bone |
+    | Godot | `intersect_ray`; or `RayCast3D`, once a physics frame | a mask: every layer on the call, layer 1 on the node | a list; the node passes its parent | the collider, and its shape's index |
+    | Avian | `SpatialQuery::cast_ray`; or a `RayCaster` component | a mask, all by default | a set of entities | the collider's entity |
+    | Rapier, bevy_rapier 0.37 | `cast_ray` | everything, unless given flags, groups or a test | one collider, or a whole body | the collider |
+    | PhysX 5.6 | `raycast` | every static and dynamic body, unless given a mask or a callback | the callback | the actor and the shape |
+    | Jolt | `CastRay` | everything, or as an object layer through its table | a body filter | the body, and a sub shape id |
+
+    Unreal's trace channel, Unity's `BelongsTo` and Jolt's layer filter are (A)'s shape. Not read: Lyra, Unreal's FPS
+    template, and whether Jolt allows a query during a step, which kyoten never makes.
+  - **Settled with them and reported, for the owner to object to:**
+    - **A hit names the part struck and its body:** the entity whose collider was met, and the body's entity it is a
+      shape of, the same entity for a body of one shape; with the point, the surface's normal and the distance.
+      `@kama/jolt`'s hit names the body alone, though the id Jolt hands back says which shape: its JOLT-23 comes first.
+    - **The nearest hit only.** Every hit along a ray, for a shot that passes through things, is **KYR-106**, on
+      `@kama/jolt`'s JOLT-12.
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:

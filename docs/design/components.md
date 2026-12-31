@@ -4218,6 +4218,15 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
   - **Its mutations:** the engine's half's 41 are each caught, 36 at first and five once a case was sharpened (the 111th
     session). The tool's 8 are each caught too, seven at first and one by a case added since: a hash cache of the format
     before, which the tool must not trust.
+- **2026-12-31, the owner: question 68, (A), creating and destroying entities is built right after fps's first weapon,**
+  before slice B (the 113th session, asked in full in the chat with physics questions 65 and 66 and examples' 67: "All as
+  recommended").
+  - **What it is:** `Create<P>` and `Destroy`, decided on 2026-11-07 (question 8) and refused by the tool as not built yet
+    since. No row held them on their own, so they are **KYR-105** now, split from KYR-7, which keeps `Add<C>`, `Remove<C>` and
+    the side stores.
+  - **Why then:** bullet marks, sparks, projectiles and enemies that die all stand on them, and slice B measures replay and
+    the world hash, which a world whose entities come and go tests harder. What it costs is that slice B starts later.
+  - **Rejected:** (B), before the weapon, which puts off having something to play; and (C), after slice B.
 - **2026-12-19, the owner: each level of the world reports its loading, and each layer says where its entities appear**
   ([content-delivery-tool.md](content-delivery-tool.md) § Decided, 2026-12-19, question 14, the asynchronous load's,
   with its reasons and peers). This adds to 2026-11-06's scenes, zones and layers:
