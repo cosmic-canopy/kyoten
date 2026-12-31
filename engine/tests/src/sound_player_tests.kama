@@ -54,6 +54,7 @@ fn SoundRecord recordOf(string file, float32 gain, string bus, bool loop) {
     o.placed = true;
     o.nearSpread = 0;
     o.heightSpread = 0;
+    o.sideSpread = 0;
     o.loop = loop;
     SoundRecord r = SoundRecord.of(options: o, bus: give bus);
     r.addVariation(name: give file, weight: 1.0);
@@ -247,9 +248,9 @@ fn string heardNear(float32 x, float32 y) {
 }
 
 fn void placeCases(ref Tally t) {
-    same(t: t, name: "MixerPlayer: a sound near the listener is heard in both ears, one below or above more so, unless its record says not",
-         got: heardNear(x: 1.0, y: 0.0) + " " + heardNear(x: 0.2, y: -1.6) + " " + heardNear(x: 0.6, y: 3.0),
-         want: "191|462 217|221 112|119");
+    same(t: t, name: "MixerPlayer: a sound at a side is never in one ear alone, and one near, below or above is less to its side, unless its record says not",
+         got: heardNear(x: 1.0, y: 0.0) + " " + heardNear(x: 0.25, y: 0.0) + " " + heardNear(x: 0.2, y: -1.6) + " " + heardNear(x: 0.6, y: 3.0),
+         want: "39|498 209|454 217|222 112|119");
     Room r = oneSound(frames: 48000);
     r.ask(sound: id(slot: 0), place: spot(zone: 0, position: v(x: 1.0, y: 0.0, z: 0.0)));
     r.run(samples: FRAME);
@@ -295,6 +296,7 @@ fn Room conedSound() {
     o.placed = true;
     o.nearSpread = 0;
     o.heightSpread = 0;
+    o.sideSpread = 0;
     o.coneInnerAngle = 60;
     o.coneOuterAngle = 120;
     o.coneOuterGain = 0.25;
@@ -379,10 +381,10 @@ fn string thirtyMetresOff(float64 takes, const ref string writes) {
 
 fn void airCases(ref Tally t) {
     same(t: t, name: "MixerPlayer: far off, a sound loses its highs by as much of real air as the game says, and keeps them where it says none",
-         got: thirtyMetresOff(takes: 1.0, writes: "") + " " + thirtyMetresOff(takes: 0.0, writes: ""), want: "0|0 0|-17");
+         got: thirtyMetresOff(takes: 1.0, writes: "") + " " + thirtyMetresOff(takes: 0.0, writes: ""), want: "0|0 -1|-17");
     same(t: t, name: "MixerPlayer: and by as much as its own record says, whatever the game does",
          got: thirtyMetresOff(takes: 1.0, writes: "\"airAbsorption\": 0, ") + " " + thirtyMetresOff(takes: 0.0, writes: "\"airAbsorption\": 1, "),
-         want: "0|-17 0|0");
+         want: "-1|-17 0|0");
 }
 
 // The most a run's samples on the right differ from 0.5, in thousandths, from frame `from`.
@@ -693,6 +695,7 @@ fn Room sourceRoom() {
     o.placed = true;
     o.nearSpread = 0;
     o.heightSpread = 0;
+    o.sideSpread = 0;
     o.voiceLimit = 1;
     o.steal = StealRule::RefuseNew;
     SoundRecord solo = SoundRecord.of(options: o, bus: "");

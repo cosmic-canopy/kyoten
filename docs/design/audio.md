@@ -709,8 +709,9 @@ stay kyoten's.
   - **The rule.** A sound's pan is narrowed toward the middle as it nears the listener, from two of its `refDistance`s in,
     and as it rises above or drops below the ears. That footstep is 0.17 dB louder on its side, where it was in that ear
     alone. How loud a sound is by distance does not change.
-  - **What a game writes:** nothing, for the default. A sound's record takes `nearSpread` (2) and `heightSpread` (1), and 0
-    for both is the pan as it was. The record is the package's own, so the engine changed no line for them.
+  - **What a game writes:** nothing, for the default. A sound's record takes `nearSpread` (2 then, 0.5 since the owner heard
+    it, below) and `heightSpread` (1), and 0 for both is the pan as it was. The record is the package's own, so the engine
+    changed no line for them.
   - **What changes for a game:** a placed sound within 2 m, or well above or below, is wider than it was. The FPS demo's
     three sounds are not placed, so it sounds the same. They stay so: the player's own footsteps are the player's, and
     have no place to be heard from.
@@ -728,7 +729,7 @@ stay kyoten's.
     centimetres would be muffled a few steps away. kyoten's unit is the metre, so it can say so for every game.
   - **What a game writes:** nothing, for real air. Its `app` record says how strong air is for all its sounds, 0 for none,
     and a sound's own record says it for that sound.
-  - **Heard before it is settled:** the owner tries the bench once this is on it, so the strength may move.
+  - **Heard the same night, and it stands:** a shot 100 m off with the air at 1 "does sound further away" (below).
   - **Built in kyoten the same day.** The field is `app.airAbsorption`, 1 in the engine's own content, laid over by a game's
     as `assetRetry` is, and refused below 0 or past any number, naming the file. `GameSounds` gives it to each sound it lays,
     so a sound's own `airAbsorption` stands over it, 0 included.
@@ -747,3 +748,19 @@ stay kyoten's.
     entity to face the way it is heard. A sound asked for at a place faces the way that place is turned, its scale left out.
   - **What a game writes:** on a sound's record, Web Audio's `coneInnerAngle` and `coneOuterAngle` (360, no cone) and
     `coneOuterGain` (0). A sound with none is heard as it was.
+- **2026-12-30, the owner, after hearing it on a headset: a placed sound at a side is never in one ear alone, and it
+  narrows only within half a metre** (`@kama/audio`'s decision 136; "yes, make both changes and play me the circling
+  hum").
+  - **The problem.** The owner heard the package's bench that night, one test at a time. Two things were wrong. A
+    footstep a metre to the right was "hard to tell" from one in the middle, since a sound narrowed from two metres in.
+    And a hum circling them put "a discomforting pressure in my left ear when the sound is at my right": a pan at a side
+    leaves the far ear silent, which over headphones no real sound does.
+  - **The rule.** A sound at a side leaves its far ear 22 dB under its near one, and narrows further only within half
+    its `refDistance`, half a metre by default. Played again, the pressure was gone and the footstep was easier to tell.
+    The player's own footsteps, 1.6 m below the ears, are still heard in both, as the owner wanted them.
+  - **What a game writes:** nothing, for the default. A sound's record takes `sideSpread` (0.1) beside `nearSpread`
+    (0.5) and `heightSpread` (1), and 0 for all three is a plain pan.
+  - **A stopgap.** A real head leaves a low sound almost whole in the far ear, and later, and tells ahead from behind,
+    which no pan does. HRTF does both (the package's AUD-15), and these settings are judged again on it.
+  - **Heard and left as it is:** the hum past the face, a guard turning away, a shot 100 m off with the air on, and a
+    wall.

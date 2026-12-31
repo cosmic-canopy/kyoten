@@ -3294,6 +3294,31 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's session of 2026-12-30 into 31** (the owner's ear on `@kama/audio`'s listening bench, two defaults changed by it,
+and kyoten takes them). **A sound at a side is never in one ear alone, and one near is as plainly on its side.**
+- **How it was heard.** The owner asked for the tests to be driven for them ("most of that goes over my head... can you
+  drive the tests and ask what you are wanting or expecting to hear?"), so each was played by a script and one plain
+  question asked beside it, on a headset.
+- **What was wrong.** A footstep a metre to the right was hard to tell from one in the middle. And a sound straight to one
+  side left the other ear silent, which over headphones was felt as a pressure in it.
+- **What changed in the package** (kama-audio `89e0917`, its decision 136): a sound at a side leaves its far ear 22 dB under
+  its near one, `sideSpread` in its record, and it narrows only within half a metre, where it was two. Heard again, the
+  pressure was gone and the footstep easier to tell. 41 mutations, 40 caught and one the same program.
+- **What was heard and stands:** the player's own footsteps in both ears, a guard turning away, a shot 100 m off with the
+  air at 1, and a wall.
+- **kyoten takes it** (`design/audio.md` § Decided, 2026-12-30): no line of the engine changed, since a sound's record is
+  the package's own. The engine's 2,348 cases natively in debug and the tool's 1,127 native cases, fps and the hello cube
+  among them, none failed once the levels at a side were worked out again by hand; `sounding` on its page too, in both
+  pinned browsers, debug and release. fps is 115 B less (`17c13eb`) and sounds
+  as it did, placing none of its sounds; the hello cube is the same to the byte.
+- **CI:** kyoten's run on `d3f1490` (52883174458) is green on all ten jobs. kama-audio's on `2d63890` (52883137280) is green
+  on Linux and Windows, its macOS job given no runner.
+- **The next session starts here:**
+  - *First,* read kama-audio's newest run and kyoten's: this session's own were not read to their end.
+  - *Then the package again,* `../kama-audio/AGENTS.audio.md` § Where things stand, its **Next**: step 7's Doppler, which
+    opens with a question for the owner and is heard the same way, then head-relative sounds and several listeners, and
+    sfx's uses.
+
 **The Mac's second session of 2026-12-30** (`@kama/audio`'s AUD-30, its step 7, two more of its eight parts, and kyoten takes
 them; the owner's plan approved, and two questions answered). **A sound faces the way its entity does, and a far one loses its
 highs as air takes them.**
