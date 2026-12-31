@@ -1491,10 +1491,8 @@ laid out c5:
   failed cases of their own on a full machine.
 
 **Next:**
-- **First, read CI's run 52949085481** on `68a266f`, job by job, and fix a red one: Neutral, and `.siblings` at
-  kama-graphics `d821986`, whose own CI is green. 52883174458 on the Mac's `d3f1490`, step 14 and the Mac's audio work
-  whole, is green on all ten jobs, macOS's three among them. The two runs after it were each stopped by the next push,
-  no job of theirs red.
+- **CI is green on all ten jobs, macOS's three among them:** run 52949085481 on `68a266f`, with Neutral and `.siblings` at
+  kama-graphics `d821986`, whose own CI is green. Nothing red waits.
 - **Then fps's first weapon and targets** (KYR-65; design/examples.md § Decided, 2026-12-28): a hitscan weapon fired
   through an action and resolved in Constraints, and targets that take the hit. Its questions come first, asked of the
   owner. The one they rest on is `kyoten::physics`' ray query: what a processor writes to ask, which layers a ray meets
@@ -9041,21 +9039,42 @@ commit:
   - **The box:** `../kg-mut` to `../kg-mut5` and `../kg-size` are at `b17a7a4` and clean, the tool is rebuilt, and
     `.scratch/kama-dev-src` is built at `f7915223`. `.scratch/kg-tools/README.md` says what each new script does.
     `kama check` on the engine or a game takes minutes here (KY-100), so one that looks stuck most likely is not.
+- **Its second session of 2026-12-30: GPU-6 and GPU-7 in `@kama/gpu`, what culling on the GPU stands on.** The owner
+  approved the plan and gave five answers (rendering.md § Decided, 2026-12-30, "queries, indirect draws and render
+  bundles").
+  - **Built,** each test-first, on kama-gpu's `main` (`0f9aa1c`), 0.1.2 and not published: query sets, a pass timed at its two
+    ends in nanoseconds, occlusion queries (`ed8bf80`); draws and dispatches whose counts the GPU writes (`5b235db`);
+    and render bundles, tried out natively before each is made (`54892f5`). Multi-draw and a timestamp inside a pass
+    moved to its GPU-10.
+  - **Found in kama: KY-109,** two packages that cannot move together before either is published.
+  - **Five faults of others found on the way:**
+    - wgpu-native hangs an NVIDIA GPU on resolving a query never written; each is now written once as its set is made;
+    - it ends the program on a render bundle it refuses, 38 of the 57 tried;
+    - it gives a bundle's draws a stencil reference of 0, as Firefox does, so the package sets the pass's;
+    - Firefox 160 drops a bundle's read-only flags, its bug 2093100, which its leg holds;
+    - **and it ends the program on a render pass whose second colour attachment is a depth view, in the published 0.1.1
+      too** (`a89850c`).
+  - **Mutations:** 108, 107 caught, 13 of them only once a case was sharpened. One is equivalent.
+  - **Checked:** kama-gpu's whole gate on its pin, 0.9.1126, and on kama's newest, 0.9.1420: 524 cases natively on the
+    4090 under Xvfb, 523 with no display, 516 in Firefox and 521 in Chrome for Testing, debug and release, none failed.
+    Then what is built on it, natively in debug: kama-graphics' 2,170 cases, and in kyoten, at the commit before the
+    Windows box's test cases (`956897b`), the engine's 2,348 and the tool's 36 fixtures' 1,127, the hello cube and fps
+    among them, none failed; vr checks. No line of theirs changed.
+  - **Not seen here:** the nanosecond flag, since both adapters here already count nanoseconds; and a bundle refused by a
+    pass held read-only on Direct3D 12. CI's Windows leg runs both cases, in kama-gpu's run 53001881419 on `0f9aa1c`.
+  - **The box:** `.scratch/gpu67/` has the probes, the mutations and a README; `../kama-gpu-67` and its copies are gone.
 - **Next here,** each the owner's first where it is a decision:
-  1. **start here: GPU-6 and GPU-7 in `@kama/gpu`,** timestamps, then indirect draws and render bundles, the order as
-     decided (rendering.md § Decided, 2026-12-28, the order, and 2026-12-29, the track). Then GPU time per pass in
-     `@kama/graphics`, and the track's second rung, culling in compute writing the list the draws read now. What the
-     backends and the peers do is read and recorded there, with the four questions. The first, how a program reads a
-     pass's GPU time, comes with GPU time per pass:
-     - **first the claim,** pushed before the work, as kama-gpu's ROADMAP asks, then GPU-6: a query set, a pass's
-       `timestampWrites` and the resolve into a buffer, test-first, on both legs. None of COVERAGE's 18 rows for them is
-       built, and the bindings hold the query set's calls and types already (`src/native/webgpu.gen.kama`);
-     - **its rows name `WriteTimestamp` inside a pass,** which is each backend's own and not in the specification;
-       `timestampWrites` at a pass's two ends is what a browser has. Both pinned browsers offer `timestamp-query` here;
-     - **what it is built against:** `.scratch/peers/indirect-2026-12-30/` holds the specification and each source read,
-       `COMMITS` naming them;
-     - **kama-graphics on it stays local until the owner publishes** `@kama/gpu` from the Mac, since its CI takes the
-       package from the registry: a `kama.local.json` stands in here. One release for both rows is one publish;
+  1. **start here: GPU time per pass in `@kama/graphics`,** on `@kama/gpu`'s query sets, then the track's second rung,
+     culling in compute writing the list the draws read now (rendering.md § Decided, 2026-12-29, the track, and
+     2026-12-30, what a renderer built on `@kama/gpu` 0.1.2 must know). What the peers do is read and recorded there:
+     - **its first question is the owner's:** how a program reads a pass's GPU time, known only some frames later. The
+       peers' four ways are three.js's promise, Unity's fixed delay of four frames, Bevy's store of named diagnostics and
+       Godot's last frame's;
+     - **`@kama/gpu` 0.1.2 is the owner's to publish** from the Mac, once its run 53001881419 is green on Windows. Until
+       then kama-graphics' `main` cannot use it, as its CI takes the package from the registry, so work on it stays local;
+     - **`../kama-gpu` stands in for it here,** by a `kama.local.json` beside each manifest of the kama-graphics tree at
+       work, then `kama pkg install`. No range changes to build on it; what kama-graphics ships asks for `^0.1.2`;
+     - **`.siblings` names kama-gpu `531e093` still,** and moves with the first kama-graphics that uses the new one;
   2. **the second test, measured again** once GPU time per pass is built, on meshes of thousands of vertices;
   3. **the members glTF does not define,** named by default, a Warning, once kama's reader can hand back each key it
      skipped (the owner, 2026-12-17; KAMA_GAPS KY-90, kama's KR-595), and nothing until then: kama's `dev` at

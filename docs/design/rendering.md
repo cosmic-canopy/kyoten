@@ -8749,13 +8749,13 @@ the chat that day.
     (`bevy_render/src/view/mod.rs:911-927`). Unity's GPU Resident Drawer is a setting a project turns on, an object
     leaving it by a component, and its occlusion culling a second one: "If occlusion culling doesn't have a big effect
     on your scene, rendering time might increase" (Manual, Enable GPU occlusion culling in URP).
-  - **The questions these bring, none asked yet:**
+  - **The questions these bring,** the last answered since:
     1. how a program reads a pass's GPU time, being known only some frames later;
     2. what `info()`'s `culled` and `triangles` say once only the GPU knows them;
     3. whether a scene is culled on the GPU always or past a size, which is measured first: 100,000 instances cost the
        CPU 0.9 ms a view;
     4. whether `@kama/gpu` offers multi-draw, which wgpu-native has and the specification does not (Dawn has a feature
-       of its own for it).
+       of its own for it). *Answered* (2026-12-30, below): natively, with its GPU-10.
 - **2026-12-30, the owner: a record is packed whole before the track's second rung** ("you can start the next session
   with your rec"). A flat scene packs each changed record of 192 bytes a byte at a time, 62 % of the program's time in a
   frame where all 100,000 instances move (research/graphics.md § 12). Culling in compute does not remove it, since a
@@ -8961,3 +8961,37 @@ the chat that day.
   - **Neutral is a choice on every camera** (`"toneMapping": "Neutral"`), on `@kama/graphics`' GFX-28 (`d821986`).
   - **The default is KYR-104's,** a row of its own. Changing it is a word in the library's cameras and one in kyoten's
     `Camera`; what changes with it is each game that names no curve.
+- **2026-12-30, the owner: queries, indirect draws and render bundles in `@kama/gpu`,** the five answers its GPU-6 and
+  GPU-7 were built on, for the track's second rung (2026-12-29, above). Each was recommended.
+  1. **One release** holds both rows, so the owner publishes once from the Mac. It was to be 0.2.0, and is **0.1.2**
+     (2026-12-31): a program on 0.1.1 needs no change, and what asks for `^0.1.1` takes it as it is, where 0.2.0 would
+     have every consumer's range edited, and the engine unbuildable on it until `@kama/graphics` published too
+     (KAMA_GAPS KY-109). By Cargo's convention a 0.x version's middle number is for what breaks.
+  2. **Multi-draw, and a timestamp inside a pass, come later,** with `@kama/gpu`'s GPU-10, as native device features.
+     WebGPU has neither. It answers the track's fourth question, whether `@kama/gpu` offers multi-draw: natively, then.
+  3. **One `QuerySet` type,** made with its kind, as WebGPU, webgpu.h and Rust's wgpu have it. A set of the wrong kind is
+     a validation error at `finish()`. *Set aside:* a type for each kind, which the compiler would hold and no peer has.
+  4. **kama-graphics `b17a7a4`** was pushed.
+  5. **A render bundle WebGPU refuses, natively: "Try it out first (Recommended)".** wgpu-native v29 ends the program on
+     one, as it is begun and as it is finished. Of 57 bundles tried in C, 38 ended it. So the package records each in a
+     pass that never runs, and makes the bundle only if wgpu takes that.
+     - *What it costs:* 0.02 ms for a bundle of ten draws and 1.4 for one of 20,000, once each, where a bare one takes
+       0.001 and 0.74, and about 1 KB kept for each until the program ends. Executing one costs nothing more. In a browser
+       there is no trial.
+     - *Set aside:* the package replaying a bundle's commands itself, which loses what a bundle is for; checking some 25
+       rules itself; and waiting for wgpu 31, which reports both errors. wgpu-native's PR #659, opened the same day,
+       moves to it, and the trial goes with that release.
+  - **Built** in `@kama/gpu` (`ed8bf80`, `5b235db`, `54892f5`, and `a89850c` for the fault below), 133 of webgpu.h's 207
+    functions where it was 106. Its AGENTS.gpu.md, items 21 to 23, has what was measured and why each is as it is. What a
+    renderer built on it must know:
+    - **A pass's GPU time is in nanoseconds on every leg.** Chrome rounds each time to 100 microseconds. Natively on Vulkan
+      wgpu before 31 can read a pass as taking almost no time on a GPU busy with other work, so many frames are read,
+      never one.
+    - **Making a set of timestamps natively writes each once,** since resolving one never written hangs an NVIDIA GPU: 0.15
+      ms for 2 and about 100 for 4,096. A renderer makes its set once.
+    - **An indirect draw whose first instance is not 0 draws nothing without `IndirectFirstInstance`,** and nothing says so,
+      so the device must be asked for it.
+    - **In Firefox 160 no bundle may be executed in a pass that holds depth or stencil read-only** (its bug 2093100).
+    - **A bundle is for draws that stay as they are,** made when they change and never each frame.
+  - **Found on the way, and fixed:** natively a render pass whose second colour attachment is a depth view ended the program,
+    in the published 0.1.1 too.
