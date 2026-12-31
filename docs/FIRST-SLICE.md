@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-29, the 111th session's end)
+## Where it stands (2026-12-30, the 112th session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -1444,20 +1444,57 @@ laid out c5:
 - **Two faults found on the way are mended:** a collider placed flat along an axis reached the backend with a rotation that
   was no number, and a scene edited after its build to place no model was refused, naming the engine's own prefab.
 
+**The 112th session** built step 14, textures, and textured the FPS demo's level.
+- **Four decisions of the owner's,** recorded first, each (A) (rendering.md § Decided, 2026-12-30): the platform
+  decodes a model's pictures when they are first drawn (question 61); a record's `Material` names six textures (62),
+  and says how they are tiled, wrapped and filtered (63); and fps's are made by its kit's own Blender script (64).
+- **A model's own pictures are drawn** (rendering.md, its first built entry of 2026-12-30), on `@kama/graphics`'
+  GFX-27 (kama-graphics `887f7e6`), a glTF read with each picture left in its file. They are decoded on the program's
+  background threads, which are kyoten's own since (KYR-100).
+- **Textures are written in records** (its second entry): `"colorTexture": "textures/slabs.png"`, `Texture` an asset
+  kind.
+- **fps is textured** (its third entry): ten pictures, six in the kit's file and four that records name.
+- **Settled as it was built, for the owner to object to:** `textureWrap` takes `Clamp` and `Mirror` beside `Repeat`; a
+  `Material` costs 48 bytes more, not the 24 told with question 62; and a file with a normal map and no tangents, as
+  Blender exports one by default, prints a notice, since its tangents are then made as it is read.
+- **Two faults of its own were found before the push:** GFX-27 had linked every decoder into every program that draws,
+  95,775 B, found by the package's own web-size record; and a picture found not to decode by a run's last frame was
+  never said, found by the `meshed` fixture.
+- **`engine/THIRD-PARTY-NOTICES.md` names what a game that draws carries:** three.js's, colour-science's,
+  meshoptimizer's, Basis Universal's and Zstandard's notices, which it had left out since kyoten first drew. **For the
+  owner:** `@kama/graphics` was published, 0.1.0 on 2026-12-12 and 0.2.0 on 2026-12-28, while the source of its AgX
+  table states no licence. That was the owner's to decide at the first publish (rendering.md § Decided, 2026-11-17,
+  question 2), and no decision is recorded.
+- **Web code:** the hello cube 455,081 B, 8,590 more though it paints nothing, none of it a decoder. By function, in
+  raw bytes: 14,449 lay a `Material`'s records over one another, some of it there before; 5,528 refuse a texture a mod
+  writes for a game built with none; and 5,246 read a texture's two field types. fps is 1,360,161 B, 19,987 more. Its
+  pictures are not code: the kit's file is 1,209,840 B, from 505,436, and the four beside it 401,573 B, PNGs until
+  KYR-102 compresses them.
+- **Checked here before the push,** natively in debug: the engine's 2,335 cases, `physics_jolt`'s 80, `kyoten check`
+  on the engine, vr's check, and the tool's fixtures but four, fps and the hello cube among those run, none failed;
+  those four, which read no texture, the Mac ran on `b76ba28`. `browser:meshed` in Firefox and Chrome for Testing,
+  debug and release, 42 cases; and `@kama/graphics`' 2,227 cases on WARP. After it, on the Mac's `d3f1490` with the
+  cases the mutations asked for (`956897b`): the engine's 2,360, `meshed`'s 62 and `sounding`'s 51, none failed.
+- **Mutations:** 74, 60 of the engine's and 14 of the tool's, each caught in the end. 14 were not at first, and the
+  tests were sharpened for them: the one box every `Material` paints, a frame waiting for its textures, levels read
+  with and without, the threads pictures are decoded on, a texture scaled and moved without a turn, and a game whose
+  own code reads textures. The engine's were run one at a time on a cut-down test program, since runs side by side
+  failed cases of their own on a full machine.
+
 **Next:**
-- **First, read CI's run 52688414607** on the Mac's `bf4cbc1`, job by job, the first with the FPS demo's sound, and fix a
-  red one. GitHub gave its macOS parts 1 and 3 a runner, so nothing was pushed that would cancel it.
-- **Then push the three commits waiting on the Windows box's `main`,** once that run has ended: fetch and rebase first.
-  They are test cases alone, which the tool's mutations asked for: a refused part whose tree is taken back out, a hash
-  cache of the format before, and which entity a colliding model's body goes to. **No mutation is owed.**
-- **This session's own run, 52658694507** on `a0b2d0b`, is green on each job given a runner: Linux's three parts, Windows'
-  four, and macOS's part 1, the first there to hear a page and to run the lent answer `a63c182` mends. macOS's parts 2
-  and 3 were given none; fps's page, the one page check in them, ran here, green.
+- **First, read CI's run 52912922342** on `956897b`, job by job, and fix a red one: it adds test cases alone. The run
+  before it, 52883174458 on the Mac's `d3f1490`, step 14 and the Mac's audio work whole, is green on all ten jobs,
+  macOS's three among them.
+- **`.siblings` still names kama-graphics `887f7e6`.** The Linux box's commits past it mend that commit's own CI, red on a
+  web-size check and on a stack in macOS's Firefox. Moving the line is a commit of its own, with the hello cube's web
+  code measured and fps's record, which is about 944 B over there (the Mac's second session of 2026-12-30, below).
+- **Then fps's first weapon and targets** (KYR-65; design/examples.md § Decided, 2026-12-28): a hitscan weapon fired
+  through an action and resolved in Constraints, and targets that take the hit. Its questions come first, asked of the
+  owner. The one they rest on is `kyoten::physics`' ray query: what a processor writes to ask, which layers a ray meets
+  (physics.md's note of 2026-12-16), and how the hit's entity is handed back, on `@kama/jolt`'s `castRay` and its
+  `QueryFilter.ofLayers`. The others are how a target takes the hit and what the player sees of it.
 - **Step 15's half in the packages** is the Linux box's (§ The Linux box, its Next): a geometry's bounds, frustum culling on
-  the CPU and automatic instancing are built. `.siblings` still names a kama-graphics without instancing, and moving it
-  is a commit of its own, with both games' web code measured.
-- **Then textures, step 14, and right after them fps's first weapon and targets,** before slice B (design/examples.md
-  § Decided, 2026-12-28). Part 4 is done, so this is next.
+  the CPU and automatic instancing are built, and `.siblings` names them.
 - **macOS's three parts have each run as the gate is now** (52476675903 on `fdfd0c1`, 2026-12-29): part 1 in 172
   minutes, red on the lent answer alone, which `a63c182` mends, green on 52658694507 in 172 again; part 2 in 125 and
   part 3 in 144, green. A macOS job GitHub drops for want of a runner is no failure: its browser legs run here instead,
@@ -1476,8 +1513,7 @@ laid out c5:
   `children`, `aimed`, `live` and `drawn` under `tools/kyoten/tests/fixtures/`, can go, for their disk space alone:
   the workspace's install passes over a folder with no `kama.json` (tried on 2026-12-27). Delete each one's links in
   `.kama/deps` first, since they lead to the engine and the packages.
-- **`@kama/jolt` 0.1.4 to publish,** from the Mac's registry project: `physics_jolt` needs its `boxWith`, `convexHullWith` and
-  `subShapeIdBits`, and the override stands in for it until it is.
+- **`@kama/jolt` 0.1.4 is published** (2026-12-30), and physics_jolt's locks name it.
 - **`@kama/jolt` 0.1.2 is published** (kama-jolt `4476420`, its tag `v0.1.2`, docs alone past `a897e0c`, which
   `.siblings` records), with `Shape.scaled`; physics_jolt's two locks and fps's name it (2026-12-27).
 - **kyoten's pin stays 0.9.1232 until KR-532's arc ends,** then moves once past all of it: on kama's `dev` at 0.9.1323
