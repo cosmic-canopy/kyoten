@@ -3258,6 +3258,39 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's second session of 2026-12-30** (`@kama/audio`'s AUD-30, its step 7, two more of its eight parts, and kyoten takes
+them; the owner's plan approved, and two questions answered). **A sound faces the way its entity does, and a far one loses its
+highs as air takes them.**
+- **What was wrong.** A guard facing away was as loud as one facing the listener. A gunshot 100 m off was quieter than one
+  beside you and as crisp, and a wall between you and a sound changed nothing.
+- **The owner's answers** ([design/audio.md](design/audio.md) § Decided, 2026-12-30): far sounds are a setting, off in the
+  package until a program asks, on in kyoten at real air's strength, and each game can adjust it; and they try the bench after
+  the session, so it was built on the narrowing's defaults as they are.
+- **Built in the package,** each test-first, 119 mutations, 113 caught and 6 the same program:
+  - cones (kama-audio `c6236d6`): Web Audio's three on a sound's record, an emitter that faces one way, and a voice facing away
+    counted as quieter when one has to give way;
+  - one low-pass a voice (`f986988`): `airAbsorption`, and `Emitter.setOcclusion`, a level and a cutoff for what stands between;
+  - both on the listening bench (`f66f9d1`).
+- **kyoten takes both** (`b76ba28`): an entity's −Z is its sound's forward, as a camera's and a `Listener`'s is, and `app.airAbsorption`
+  is how much of the air every sound takes, 1 by the engine's content, a sound's own record over it. The engine's 2,348 cases,
+  natively in debug, and the tool's native fixtures, none failed; 13 mutations, 12 caught, and the thirteenth was a check the
+  JSON reader makes first, taken out. fps is 8,535 B more (`d758fbb`) and sounds as it did, placing none of its sounds; the hello
+  cube is 339 B more.
+- **What a wall does is not in kyoten yet:** the package takes it, and finding the wall is a ray cast, in KYR-101's row.
+- **For whoever moves `@kama/graphics`' line** to `f73510b`: fps's newest web record (`d758fbb`) is measured at `887f7e6`, where the line
+  is, on top of the Linux box's `769b90b`, so fps comes out about 944 B under it there, and the hello cube's record needs its own.
+- **CI:** kama-audio's run on `151884d` (52877231751) is green on Linux and Windows, GitHub giving its macOS job no runner; its
+  instruction counts, lower than their records on both examples, are recorded in `2d63890`, whose run was not read. kyoten's run on
+  `bfd40a6` (52857692572), the Windows box's, was green on seven of ten jobs when this session's push ended it: macOS's part 1 was
+  given no runner, and Windows' part 1 and macOS's part 3 were in their fourth hour. This session's own run was not read.
+- **The next session starts here:**
+  - *First,* read kama-audio's newest run and kyoten's.
+  - *The owner's ear,* on headphones: kama-audio's `.scratch/bench/play.sh` opens the bench on this Mac, whose default output is
+    its own mono speaker, so the headphones are picked first. Whether the narrowing's 2 and 1 are right, and the air's 1.
+    Nothing has played aloud.
+  - *Then the package again,* `../kama-audio/AGENTS.audio.md` § Where things stand, its **Next**: step 7 from 7f on, Doppler,
+    then head-relative sounds and several listeners, and sfx's uses.
+
 **The Mac's session of 2026-12-30** (`@kama/audio`'s AUD-30, its step 7, the rest of spatial sound: laid out in eight
 parts, three of them built; the owner's plan approved, and two questions answered). **A sound near the listener, or above or
 below, is heard in both ears.**
