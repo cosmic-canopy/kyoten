@@ -1505,7 +1505,7 @@ laid out c5:
 - **Web code:** the hello cube 454,691 B, 109 more, and fps 1,405,589, 37,429 more, of which the ray is under a tenth by function:
   most are the tables of three more prefabs, bodies that move, which fps had none of, and the readers of their components.
 - **Checked here before the push,** natively in debug: the engine's 2,386 cases, Jolt's adapter's 90,
-  `kyoten check` on the engine, and the tool's fixtures but nine, which CI runs: 26 of them, 769 cases, fps's 104 of those
+  `kyoten check` on the engine, and the tool's 35 native fixtures, 1,179 cases, fps's 104 of those
   debug and release. fps's page in both pinned browsers, debug and release, 42 cases; `@kama/jolt`'s 344. None failed.
 - **Its mutations** follow the push: 34 of the engine's, the binder's and the adapter's and 15 of the tool's.
 
