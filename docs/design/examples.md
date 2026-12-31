@@ -379,3 +379,24 @@ KYR-29 and KYR-40.
       `TakeDamage`.
     - **Firing is the left mouse button or the right trigger,** one shot a press. On the web, the click that locks the
       cursor must not also fire, which a case holds.
+- **2026-12-31, built: fps's first weapon and targets** (KYR-65, question 67), in its own repository, on `kyoten::physics`'
+  ray ([physics.md](physics.md) § Decided, 2026-12-31).
+  - **The weapon is a component and a processor of the game's.** `Gun` names the head it shoots from, the collision layer
+    `Shot`, its range, its shove and its sound. `shoot` runs in Constraints, after physics has moved the player, and sends
+    what the ray met a `Hit` and a `Push`. A wall holds no `Hit`, so the one sent to it is dropped.
+  - **A target is a prefab,** a stand and, hinged on it, a plate whose body is `Kinematic`. `topple` turns the plate
+    about its hinge: it falls in a quarter of a second, lies for two and rises in half. Its ring carries as steel's does,
+    its `refDistance` 4 m, so it is heard after the shot from across the yard. A plate that is lying is thin and level,
+    so a shot where it stood goes over it. There are four, one of them on top of the blue crate.
+  - **Three crates and three drums are loose,** of density 40 and 100, about 40 and 24 kg. **A shot shoves with 120 N·s,**
+    thirty or forty times a pistol bullet's, as games do. At 60 a drum slid about 20 cm and a hit was hard to see; at 120
+    it slides about 1.5 m, knocking the one behind it away, and two shots take the top crate off its stack. Walking into
+    one pushes it along.
+  - **The gun is drawn at 0.35 of its size and as much nearer the eye,** which looks the same and keeps its muzzle within
+    the player's own body, so a wall the player stands against never cuts it off. The usual answer, a second camera or a
+    depth range of its own for what is held, waits for the renderer to have one.
+  - **Held by script,** each case a run of the one built program beside a run that does the same and does not fire: a shot
+    drops a plate, which lies there two seconds on and stands again after three; the button held fires once; a pad's
+    trigger does as the mouse; the click that locks the cursor fires nothing; a shot past a plate moves nothing, and one
+    at a plate behind the crate stops at the crate; a drum is shoved, and a crate walked into; and the shot and the ring
+    are heard in the WAV the run writes. The page's one run shoots the plate on the crate.

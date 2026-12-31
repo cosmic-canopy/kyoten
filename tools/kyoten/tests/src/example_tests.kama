@@ -12,7 +12,8 @@
 //   floor, walks into the crate and stops there, walks past it when it sidesteps first, jumps and comes down, turns
 //   with the mouse, looks up and down with it, its head held short of straight up and down, and does each from a pad
 //   as from the keyboard and the mouse. Its feet are heard, in what a run writes of its sound (`--write-sound`): a
-//   footstep for each stride, the jump and the landing, each when it happens.
+//   footstep for each stride, the jump and the landing, each when it happens. Its gun knocks a target's plate down, once a
+//   press, shoves a loose drum, and is stopped by the crate; a shot past, and the click that locks the cursor, do nothing.
 // - On the page in each browser the gate names, debug and release: one run, since each builds the page again. It walks
 //   into the crate, backs away from it and looks up, so its last frame holds what several runs would: a player the
 //   crate did not stop ends inside it, none of its blue in sight, and one that did not look up sees it higher in the
@@ -139,9 +140,10 @@ unsafe fn void emptied(const ref string at) {
 }
 
 // The page's run, one for all it holds: W from frame 30, long enough to walk through where the crate stands, then S for
-// half a second, 2.5 m, then the mouse up, as `tilt-up` moves it.
-comptime string BACK_AWAY = "30:keyboard.KeyW=1,120:keyboard.KeyW=0,120:keyboard.KeyS=1,150:keyboard.KeyS=0,155:mouse.MotionY=-50";
-comptime string BACK_AWAY_FRAMES = "170";
+// half a second, 2.5 m, then the mouse up by 0.409 radians to the plate that stands on the crate, 1.65 m above its eye and
+// 3.8 m ahead, a shot at it, and the mouse back down to where `tilt-up` leaves it.
+comptime string BACK_AWAY = "30:keyboard.KeyW=1,120:keyboard.KeyW=0,120:keyboard.KeyS=1,150:keyboard.KeyS=0,155:mouse.Locked=1,155:mouse.MotionY=-204.7,158:mouse.Left=1,159:mouse.Left=0,160:mouse.MotionY=154.7";
+comptime string BACK_AWAY_FRAMES = "185";
 
 // What that run's last frame shows, natively and on the page alike, by shares of the frame, so each holds at any size.
 // Stopped by the crate and backed 2.5 m off, the eye is 2.8 m from its 2 m face, which covers 18.9% of the frame; a stop
@@ -161,6 +163,10 @@ fn void backedAway(ref Tally t, const ref string leg, const ref Tint seen) {
     check(t: t, name: "fps: ${leg}: the yard's kit is drawn from its model there too, its wooden crates and red drums in sight, none of it the missing magenta",
           ok: wood >= 100 && red >= 20 && magenta == 0,
           why: "wood covers ${wood} hundredths of a percent and red ${red}, and ${magenta} pixels are magenta");
+    // Its shot at the plate on the crate: with that one standing 0.78% of the frame is yellow, and with it fallen 0.41%.
+    int64 yellow = seen.yellowBasisPoints();
+    check(t: t, name: "fps: ${leg}: its shot knocked the plate on the crate down, the two behind it still standing: yellow covers from 0.25% to 0.55% of the frame",
+          ok: yellow >= 25 && yellow <= 55, why: "yellow covers ${yellow} hundredths of a percent");
     yardPainted(t: t, leg: leg, seen: seen);
 }
 
@@ -213,6 +219,7 @@ unsafe fn void fpsNative(ref Tally t, ref Setup s, const ref string game, const 
     string at = game + "/out/frames/";
     string n = "native-" + mode + "-";
     fpsHeard(t: t, s: s, leg: leg, program: program, at: game + "/out/heard/" + n);
+    fpsShoots(t: t, s: s, leg: leg, program: program, game: game, n: n);
 
     // It starts a metre up, and lands.
     Tint air = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "air", frames: "2", script: "");
@@ -253,9 +260,11 @@ unsafe fn void fpsNative(ref Tally t, ref Setup s, const ref string game, const 
     int64 walkBlue = walking.blue;
     check(t: t, name: "fps: ${leg}: W held from frame 30 walks it toward the crate, which covers at least twice as much of the frame by frame 60",
           ok: restBlue > 0 && walkBlue >= restBlue * 2, why: "the crate covers ${walkBlue} pixels, where it covered ${restBlue} at rest");
-    int64 stoppedShare = stopped.blueBasisPoints();
-    check(t: t, name: "fps: ${leg}: it walks into the crate and is stopped at its face, which fills the frame from its eye a step away: 99% of it or more",
-          ok: stoppedShare >= 9900, why: "the crate covers ${stoppedShare} hundredths of a percent");
+    // Its gun is in the frame's right half (2026-12-31, question 67), so the face is measured in the left, all of which it
+    // fills as it filled the whole frame before there was a gun.
+    int64 stoppedShare = stopped.blueLeftBasisPoints();
+    check(t: t, name: "fps: ${leg}: it walks into the crate and is stopped at its face, which fills the frame from its eye a step away: 99% or more of the half its gun is not in",
+          ok: stoppedShare >= 9900, why: "the crate covers ${stoppedShare} hundredths of a percent of the frame's left half");
     int64 held = framesApart(first: at + n + "walk-120.png", second: at + n + "walk-150.png");
     check(t: t, name: "fps: ${leg}: W still held, it stays there: half a second later the frame is the same, pixel for pixel",
           ok: held == 0 && still.read, why: "${held} pixels differ");
@@ -389,6 +398,102 @@ unsafe fn void fpsNative(ref Tally t, ref Setup s, const ref string game, const 
     int64 padY = padTilt.blueY;
     check(t: t, name: "fps: ${leg}: a pad's right stick pushed up tilts its head up, the crate lower than at rest by a twentieth of the frame or more",
           ok: padTilt.blue > 0 && padY >= restY + h / 20, why: "the crate's middle is at row ${padY}, where it was at ${restY} at rest");
+}
+
+// The gun and what it strikes (examples.md § Decided, 2026-12-31, question 67). The player stands at (0, 0), its eye 1.6 m
+// up, and a target's plate is 1.25 m up at its middle. Look turns 0.002 radians a unit, so the plate at (-2.6, -8) is 157.1
+// units to the left and 20.8 down. Each run is told from one that does the same and does not fire, which shows whatever the
+// shot changed and nothing else: the frames of two such runs are the same, pixel for pixel, where nothing it struck moved.
+comptime string AT_PLATE = "60:mouse.MotionX=-157.1,60:mouse.MotionY=20.8,60:mouse.Locked=1";
+// Behind the crate from (-4, 0): the plate at (2.6, -8) is 345 units to the right and 16.9 down, through the crate; then
+// back to where it stood, turned back, both plates in sight.
+comptime string BEHIND_CRATE = "60:mouse.Locked=1,60:keyboard.KeyA=1,108:keyboard.KeyA=0,115:mouse.MotionX=345,115:mouse.MotionY=16.9";
+comptime string OUT_AGAIN = "130:mouse.MotionX=-345,130:mouse.MotionY=-16.9,131:keyboard.KeyD=1,179:keyboard.KeyD=0";
+// The loose drum at (4.5, -6.5), its middle 0.44 m up.
+comptime string AT_DRUM = "60:mouse.MotionX=302.7,60:mouse.MotionY=72.8,60:mouse.Locked=1";
+
+unsafe fn void fpsShoots(ref Tally t, ref Setup s, const ref string leg, const ref string program, const ref string game,
+                         const ref string n) {
+    string at = game + "/out/frames/" + n;
+    Tint aimed = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "aimed", frames: "100", script: AT_PLATE);
+    Tint shot = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "shot", frames: "100",
+                       script: AT_PLATE + ",70:mouse.Left=1,71:mouse.Left=0");
+    int64 stood = aimed.yellow;
+    int64 fell = shot.yellow;
+    check(t: t, name: "fps: ${leg}: a shot at a target's plate knocks it down: half a second later at least 600 of the yellow pixels in sight are gone, most of that plate's",
+          ok: stood >= 3000 && stood - fell >= 600, why: "${fell} pixels are yellow, where ${stood} are with no shot");
+    // Told from a run of as many frames, since the loose crates settle by a pixel or two after they are made.
+    Tint waited = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "waited", frames: "300", script: AT_PLATE);
+    Tint risen = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "shot-held", frames: "300",
+                        script: AT_PLATE + ",70:mouse.Left=1");
+    int64 back = framesApart(first: at + "waited.png", second: at + "shot-held.png");
+    check(t: t, name: "fps: ${leg}: the button held fires once, and the plate stands again three seconds on: the frame is as with no shot, pixel for pixel",
+          ok: back == 0 && waited.read && risen.read, why: "${back} pixels differ");
+    Tint still = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "shot-lies", frames: "190",
+                        script: AT_PLATE + ",70:mouse.Left=1");
+    int64 lies = still.yellow;
+    check(t: t, name: "fps: ${leg}: two seconds after the shot it still lies there", ok: still.read && stood - lies >= 600, why: "${lies} pixels are yellow, where ${stood} are with no shot");
+
+    Tint pad = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "shot-pad", frames: "100",
+                      script: "10:gamepad.North=1,11:gamepad.North=0," + AT_PLATE + ",70:gamepad.RightTrigger=1,71:gamepad.RightTrigger=0");
+    int64 asMouse = framesApart(first: at + "shot.png", second: at + "shot-pad.png");
+    check(t: t, name: "fps: ${leg}: a pad's right trigger fires as the mouse's left button does, the frame the same, pixel for pixel",
+          ok: asMouse == 0 && pad.read, why: "${asMouse} pixels differ");
+
+    // The click that locks the cursor on a page comes before the window holds it. A window with no display grants the lock
+    // by itself, so the script lets it go first. Fired by the next click, the plate is as the first shot left it.
+    Tint clicked = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "locking-click", frames: "100",
+                          script: "60:mouse.MotionX=-157.1,60:mouse.MotionY=20.8,65:mouse.Locked=0,70:mouse.Left=1,71:mouse.Locked=1,75:mouse.Left=0");
+    int64 locking = framesApart(first: at + "aimed.png", second: at + "locking-click.png");
+    check(t: t, name: "fps: ${leg}: the click that locks the cursor fires no shot", ok: locking == 0 && clicked.read, why: "${locking} pixels differ");
+    Tint again = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "next-click", frames: "100",
+                        script: "60:mouse.MotionX=-157.1,60:mouse.MotionY=20.8,60:mouse.Locked=0,65:mouse.Left=1,66:mouse.Locked=1,68:mouse.Left=0,70:mouse.Left=1");
+    int64 next = framesApart(first: at + "shot.png", second: at + "next-click.png");
+    check(t: t, name: "fps: ${leg}: and the click after it does, the frame as the shot's, pixel for pixel", ok: next == 0 && again.read, why: "${next} pixels differ");
+
+    Tint wide = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "wide", frames: "100",
+                       script: "60:mouse.MotionX=-130,60:mouse.MotionY=20.8,60:mouse.Locked=1");
+    Tint missed = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "missed", frames: "100",
+                         script: "60:mouse.MotionX=-130,60:mouse.MotionY=20.8,60:mouse.Locked=1,70:mouse.Left=1,71:mouse.Left=0");
+    int64 past = framesApart(first: at + "wide.png", second: at + "missed.png");
+    check(t: t, name: "fps: ${leg}: a shot past the plate moves nothing", ok: past == 0 && wide.read && missed.read, why: "${past} pixels differ");
+
+    Tint hidden = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "hidden", frames: "190", script: BEHIND_CRATE + "," + OUT_AGAIN);
+    Tint covered = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "covered", frames: "190",
+                          script: BEHIND_CRATE + ",120:mouse.Left=1,121:mouse.Left=0," + OUT_AGAIN);
+    int64 through = framesApart(first: at + "hidden.png", second: at + "covered.png");
+    check(t: t, name: "fps: ${leg}: the crate stops a shot at a plate behind it: walked out again, the plates all stand", ok: through == 0 && hidden.yellow >= 400 && covered.read,
+          why: "${through} pixels differ");
+
+    Tint drum = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "drum", frames: "140", script: AT_DRUM);
+    Tint shoved = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "drum-shot", frames: "140",
+                         script: AT_DRUM + ",70:mouse.Left=1,71:mouse.Left=0");
+    int64 moved = framesApart(first: at + "drum.png", second: at + "drum-shot.png");
+    check(t: t, name: "fps: ${leg}: a shot at a loose drum shoves it: a second later it is not where it stood", ok: moved >= 2000 && drum.red > 0 && shoved.red > 0,
+          why: "${moved} pixels differ");
+
+    // The loose crate at (6, 4), walked into backwards from (6, 0) and pushed for over a second, then faced. One that does
+    // not move is slid past by then and is behind, 0.02% of the frame wood.
+    Tint pushed = played(t: t, s: s, leg: leg, program: program, game: game, name: n + "pushed", frames: "260",
+                         script: "30:keyboard.KeyD=1,102:keyboard.KeyD=0,110:keyboard.KeyS=1,230:keyboard.KeyS=0,235:mouse.MotionX=1570.8");
+    int64 ahead = pushed.woodBasisPoints();
+    check(t: t, name: "fps: ${leg}: walked into, a loose crate is shoved along ahead of the player, and is still before it when it turns to face it", ok: ahead >= 300,
+          why: "wood covers ${ahead} hundredths of a percent");
+
+    // The shot is its own sound, unplaced, gone within half a second, and the plate's rings on for a second more.
+    string wavs = game + "/out/heard/" + n;
+    Heard ring = listened(t: t, s: s, leg: leg, program: program, wav: wavs + "ring.wav", frames: "200", script: AT_PLATE + ",70:mouse.Left=1");
+    Heard thud = listened(t: t, s: s, leg: leg, program: program, wav: wavs + "missed.wav", frames: "200",
+                          script: "60:mouse.MotionX=-130,60:mouse.MotionY=20.8,60:mouse.Locked=1,70:mouse.Left=1");
+    bool whole = ring.frames() == 200 && thud.frames() == 200;
+    int64 fired = whole ? thud.loudest(frame: 71) : 0i64;
+    int64 rings = whole ? ring.loudest(frame: 105) : 0i64;
+    int64 after = whole ? thud.loudest(frame: 105) : 0i64;
+    int64 late = whole ? ring.loudest(frame: 199) : 0i64;
+    check(t: t, name: "fps: ${leg}: a shot is heard as it is fired, once with the button held", ok: fired >= 200 && whole && thud.loudest(frame: 199) == 0,
+          why: "it reaches ${fired} thousandths");
+    check(t: t, name: "fps: ${leg}: the plate is heard to ring, on after the shot, where a shot past it leaves silence", ok: rings >= 10 && after < 10 && late < 10,
+          why: "the ring reaches ${rings} thousandths half a second on, a miss ${after}, and two seconds on ${late}");
 }
 
 // What the player's feet sound like in `frames` frames played by `script`, nothing drawn and nothing heard aloud. A run

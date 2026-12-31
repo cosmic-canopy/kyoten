@@ -127,12 +127,15 @@ type value Tint {
     public int64 blue = 0;
     public int64 green = 0;
     // A model's own colours (content-delivery-tool.md § Decided, 2026-12-24, question 45): wood, its green at least half
-    // its red and its blue at least three tenths of its green, as a wooden crate's panels and frame are lit and shaded,
+    // its red and its blue at least 45 hundredths of its green, as a wooden crate's panels and frame are lit and shaded,
     // and neither a red drum nor a yellow band; a red drum's red, three times its green and its blue; and the missing
     // magenta a mesh of no `Material` was drawn as before the platform drew a model's meshes (`missingMagenta`).
     public int64 wood = 0;
     public int64 red = 0;
     public int64 magenta = 0;
+    // A target's yellow plate (examples.md § Decided, 2026-12-31, question 67): as a wooden crate's colours, but its blue
+    // under 45 hundredths of its green: a plate's is 44 at most, by the light on it, and a crate's boards' half or more.
+    public int64 yellow = 0;
     // The blue pixels' middle, its column from the left and its row from the top; 0 where the frame has none.
     public int64 blueX = 0;
     public int64 blueY = 0;
@@ -140,6 +143,8 @@ type value Tint {
     // the one above, blue or green too: none on a flat colour, and many where a texture is drawn (rendering.md § Decided,
     // 2026-12-30).
     public int64 blueLines = 0;
+    // The blue pixels of the frame's left half, where the gun the player holds is not.
+    public int64 blueLeft = 0;
     public int64 greenLines = 0;
 
     public ctor none() { }
@@ -153,6 +158,11 @@ type value Tint {
         if (this.width * this.height == 0) { return 0; }
         return this.green * 10000 / (this.width * this.height);
     }
+    // The share of the frame's left half that is blue.
+    public const fn int64 blueLeftBasisPoints() {
+        if (this.width * this.height == 0) { return 0; }
+        return this.blueLeft * 10000 / (this.width / 2 * this.height);
+    }
     // The share of the blue pixels, and of the green, that differ from the one above, in hundredths of a percent.
     public const fn int64 blueLineBasisPoints() { return this.blue == 0 ? 0 : this.blueLines * 10000 / this.blue; }
     public const fn int64 greenLineBasisPoints() { return this.green == 0 ? 0 : this.greenLines * 10000 / this.green; }
@@ -164,6 +174,11 @@ type value Tint {
     public const fn int64 redBasisPoints() {
         if (this.width * this.height == 0) { return 0; }
         return this.red * 10000 / (this.width * this.height);
+    }
+    // The share of the frame that is a target's plate, in hundredths of a percent.
+    public const fn int64 yellowBasisPoints() {
+        if (this.width * this.height == 0) { return 0; }
+        return this.yellow * 10000 / (this.width * this.height);
     }
 }
 
@@ -342,6 +357,7 @@ fn void tinted(const ref Image img, ref Tint seen) {
             if (isBlue(r: r, g: g, b: b)) {
                 seen.blue = seen.blue + 1;
                 if (lined && blueAbove) { seen.blueLines = seen.blueLines + 1; }
+                if (at % seen.width < seen.width / 2) { seen.blueLeft = seen.blueLeft + 1; }
                 columns = columns + at % seen.width;
                 rows = rows + at / seen.width;
             }
@@ -349,8 +365,9 @@ fn void tinted(const ref Image img, ref Tint seen) {
                 seen.green = seen.green + 1;
                 if (lined && greenAbove) { seen.greenLines = seen.greenLines + 1; }
             }
-            if (r >= g + 15 && g >= b + 15 && g * 2 >= r && b * 10 >= g * 3) { seen.wood = seen.wood + 1; }
+            if (r >= g + 15 && g >= b + 15 && g * 2 >= r && b * 20 >= g * 9) { seen.wood = seen.wood + 1; }
             if (r >= 60 && r >= g * 3 && r >= b * 3) { seen.red = seen.red + 1; }
+            if (r >= 60 && r >= g && g * 2 >= r && b * 20 < g * 9) { seen.yellow = seen.yellow + 1; }
             if (missingMagenta(r: r, g: g, b: b)) { seen.magenta = seen.magenta + 1; }
             i = i + 4;
             at = at + 1;

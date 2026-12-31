@@ -1133,8 +1133,9 @@ WIN-11, and a pad's sensors, WIN-22) are KYR-54's later parts.
     a game reads `Cursor.lockState`.
   - **A menu's clicks still press:** a game that shows one asks `Normal`, as question 2 of 2026-11-26 has it. A key and a pad
     press whether the cursor is held or not.
-  - **A scripted run says what its window does:** `--input` presses a mouse button for a game that asks `Locked` only once the
-    script has said `mouse.Locked=1`.
+  - **In a scripted run,** `mouse.Locked=0` before the click and `mouse.Locked=1` after it are a page's locking click. A
+    window with no display grants the lock as soon as it is asked, and a page only at a real click, which a script is not,
+    so a script meant for both says `mouse.Locked=1` before it presses a mouse button.
   - *Set aside:* (B) the lock's state handed to Update, for each game to check: each one that forgets has the bug, and a
     replay would carry the window's state; and (C) an option on `Cursor` for a game that wants that click: none is known,
     and a game that starts at a click asks `Normal` until it.
