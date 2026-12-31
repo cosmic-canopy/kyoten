@@ -2019,6 +2019,17 @@ fn void rayCases(ref Tally t) {
     c.removeCharacter(character: walker);
     t.verdict(name: "jolt: a character removed is met no more",
               why: rayWhy(got: metAlongX(j: c, x: 0.0, passes: none), want: "body ${behindId} after 9.5 at (9.5, 1, 0) facing (-1, 0, 0)"));
+    // Jolt numbers the bodies made in one slot from 0 to 255 and round again, so the 256th made where the character's was
+    // has its id.
+    string whyAgain = "";
+    for (int32 made = 1; made <= 256 && whyAgain.isEmpty(); made = made + 1) {
+        BodyId again = boxAt(j: ref c, half: half, at: F32Vec3.of(x: 5.0, y: 1.0, z: 0.0), turned: F32Quat.identity());
+        uint64 againId = again.raw();
+        whyAgain = rayWhy(got: metAlongX(j: c, x: 0.0, passes: none), want: "body ${againId} after 4.5 at (4.5, 1, 0) facing (-1, 0, 0)");
+        if (!whyAgain.isEmpty()) { whyAgain = "body ${made}: " + whyAgain; }
+        c.removeBody(body: again);
+    }
+    t.verdict(name: "jolt: a body made where a removed character's was is met as itself, its id come round again", why: whyAgain);
 
     // The yard's matrix: what each row meets, a body of the row at 5 m, one that moves at 10.
     CollisionMatrix rows = yardMatrix();

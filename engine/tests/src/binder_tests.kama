@@ -623,6 +623,16 @@ fn void lockingClickCases(ref Tally t) {
     hand(b: b, s: mouseLeft(down: true, at: 1010));
     expectStep(t: t, b: b, step: 10, until: 1100, name: "locking click: the lock no longer asked, as in a menu, a click presses", want: "HP-");
 
+    // It is the player on the mouse, all the same: the scheme is the mouse's from then on.
+    Binder w = binderFor(json: "{ \"faster\": { \"mouse\": \"Left\", \"gamepad\": \"RightShoulder\" } }");
+    hand(b: w, s: pad(slot: 0, control: 5, value: 1.0, at: 10));
+    string before = schemeAt(b: w, step: 0, until: 100);
+    w.cursor(player: 1, mode: CursorMode::Locked, at: 100);
+    hand(b: w, s: mouseLeft(down: true, at: 110));
+    string after = schemeAt(b: w, step: 1, until: 200);
+    t.verdict(name: "locking click: it puts player 1 back on the keyboard and the mouse, from a pad",
+              why: before == "Gamepad" && after == "KeyboardMouse" ? "" : "scheme ${before}, then ${after}");
+
     // A value read from the button is at rest too.
     Binder v = binderFor(json: "{ \"faster\": { \"keyboard\": \"ArrowUp\" }, \"throttle\": { \"mouse\": { \"positive\": \"Left\", \"negative\": \"Right\" } } }");
     v.cursor(player: 1, mode: CursorMode::Locked, at: 5);

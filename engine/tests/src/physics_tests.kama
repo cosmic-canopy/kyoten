@@ -2021,6 +2021,7 @@ fn void rays(ref Tally t) {
     t.verdict(name: "physics: a ray reaches its range in metres and no further, whatever its direction's length", why: whyRange);
 
     string whyNo = metAs(got: fromInside(p: p, direction: F32Vec3.unitX(), range: 1.0), want: "1 of 1 at (10, 1, 0) facing (-1, 0, 0) after 0");
+    if (whyNo.isEmpty()) { whyNo = metAs(got: fromInside(p: p, direction: F32Vec3.of(x: 4.0, y: 0.0, z: 0.0), range: 1.0), want: "1 of 1 at (10, 1, 0) facing (-1, 0, 0) after 0"); }
     if (whyNo.isEmpty()) { whyNo = metAs(got: fromInside(p: p, direction: F32Vec3.zero(), range: 1.0), want: "nothing"); }
     if (whyNo.isEmpty()) { whyNo = metAs(got: fromInside(p: p, direction: F32Vec3.of(x: nanOf(), y: 0.0, z: 0.0), range: 1.0), want: "nothing"); }
     if (whyNo.isEmpty()) { whyNo = metAs(got: fromInside(p: p, direction: F32Vec3.unitX(), range: 0.0), want: "nothing"); }
@@ -2088,6 +2089,11 @@ fn void rays(ref Tally t) {
     string whyBeside = metAs(got: alongX(p: w, parents: tree, range: 100.0, layer: 0, ignoring: entity(slot: 2)), want: "1 of 1 at (4.5, 1, 0) facing (-1, 0, 0) after 4.5");
     if (whyBeside.isEmpty()) { whyBeside = metAs(got: alongX(p: w, parents: alone, range: 100.0, layer: 0, ignoring: entity(slot: 1)), want: "2 of 2 at (6.5, 1, 0) facing (-1, 0, 0) after 6.5"); }
     t.verdict(name: "physics: a ray meets a body above the entity it ignores, and one that does not hang below it", why: whyBeside);
+    FakeParents loose = FakeParents.none();
+    loose.hang(child: entity(slot: 1), under: Handle.none());
+    CurrentValue<ChildOf> unhung = loose;
+    t.verdict(name: "physics: a ray that ignores nothing passes nothing, an entity whose link names no parent among them",
+              why: metAs(got: alongX(p: w, parents: unhung, range: 100.0, layer: 0, ignoring: Handle.none()), want: "1 of 1 at (4.5, 1, 0) facing (-1, 0, 0) after 4.5"));
 
     Physics<FakeBackend> s = world();
     string whyWhole = refusedAs(r: addBody(physics: s, grid: grid, me: entity(slot: 1), body: Body.make(), collisionLayer: first, transform: spot(x: 5.0, y: 1.0, z: 0.0)));
