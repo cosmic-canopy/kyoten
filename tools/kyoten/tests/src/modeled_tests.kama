@@ -339,6 +339,7 @@ unsafe fn void meshedTests(ref Tally t, ref Setup s) {
               why: world.contains(substring: "        this.model_lifetime.refused(slot: slot);\n")
                    && world.contains(substring: "public fn void lacks(uint32 slot) { this.model_lifetime.lacks(slot: slot); this.texture_lifetime.lacks(slot: slot); }") ? "" : "it is not told");
     texturedText(t: t, s: s, world: world, passes: passes);
+    texturesRead(t: t, s: s);
     // Each mode built once, the debug one run here too.
     Ran builtDebug = s.buildToPlay(game: "meshed", name: "debug", release: false);
     ranAs(t: t, name: "meshed: natively, debug: `kyoten build` builds it", r: builtDebug, want: 0, says: "");
@@ -376,6 +377,22 @@ unsafe fn void texturedText(ref Tally t, ref Setup s, const ref string world, co
     t.verdict(name: "meshed: the platform is handed what decodes its pictures, on the game's background threads",
               why: loader.contains(substring: "new DecodedPictures.make(threads: content.backgroundThreads())")
                    && loader.contains(substring: "platform.picturesThrough(pictures: give pictures);") ? "" : "it is not");
+}
+
+// A game whose own code reads textures: each file is kept whole, and the build names what reads them, as of a model.
+unsafe fn void texturesRead(ref Tally t, ref Setup s) {
+    string lookFile = s.fixture(at: "meshed/src/look/look.kama");
+    string own = read(path: lookFile);
+    string imported = own.replace(old: "kyoten::frame::Material, ", with: "kyoten::frame::Material, kyoten::frame::Assets, kyoten::frame::Texture, ");
+    write(path: lookFile, text: imported.replace(old: "const ref Material m)", with: "const ref Material m, const ref Assets<Texture> textures)"));
+    Ran reads = s.kyoten(command: "generate", game: "meshed", more: none());
+    write(path: lookFile, text: own);
+    string world = read(path: s.fixture(at: "meshed/src/meshed.world.generated.kama"));
+    ranAs(t: t, name: "meshed: a processor of the game's that reads textures is named by the build, since each file is then kept whole", r: reads, want: 0,
+          says: "kyoten: every texture's file is kept for the whole run, since the game's code reads them: `meshed::look::showSwatch`");
+    t.verdict(name: "meshed: and the world keeps each texture's file, and no model whole",
+              why: world.contains(substring: "AssetLifetime::<Texture>.make(keepsAll: true);")
+                   && world.contains(substring: "AssetLifetime::<Model>.make(keepsAll: false);") ? "" : "it does not");
 }
 
 // A file a `Material` names that is no texture, refused by the build in the words every `Asset` field's is.

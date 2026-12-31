@@ -186,10 +186,10 @@ fn string oneLine(const ref DynamicArray<string> lines) {
 }
 
 // A GLB of one mesh, `wall`, one triangle with normals and two sets of texture coordinates, in one material of two
-// pictures: `bricks`, its colour, read with a sampler of its own through its second set, laid by `KHR_texture_transform`:
-// scaled by 2 across and 3 along, turned a quarter, then moved by a quarter and a half; and one with no name, which does
-// not decode, its normal map at half strength and its occlusion at a quarter.
-fn DynamicArray<uint8> wall() {
+// pictures: `bricks`, its colour, read with a sampler of its own through its second set, laid as `laid`, a
+// `KHR_texture_transform`, says; and one with no name, which does not decode, its normal map at half strength and its
+// occlusion at a quarter.
+fn DynamicArray<uint8> wall(const ref string laid) {
     DynamicArray<uint8> bin = DynamicArray.empty();
     putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0);
     putF32(into: ref bin, v: 1.0); putF32(into: ref bin, v: 0.0); putF32(into: ref bin, v: 0.0);
@@ -211,7 +211,7 @@ fn DynamicArray<uint8> wall() {
         + "\"samplers\":[{\"magFilter\":9728,\"minFilter\":9985,\"wrapS\":33071,\"wrapT\":33648}],"
         + "\"textures\":[{\"source\":0,\"sampler\":0},{\"source\":1}],"
         + "\"materials\":[{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0,\"texCoord\":1,\"extensions\":{\"KHR_texture_transform\":"
-        + "{\"offset\":[0.25,0.5],\"rotation\":1.5707963,\"scale\":[2,3]}}}},"
+        + laid + "}}},"
         + "\"normalTexture\":{\"index\":1,\"scale\":0.5},\"occlusionTexture\":{\"index\":1,\"strength\":0.25}}],"
         + "\"meshes\":[{\"name\":\"wall\",\"primitives\":[{\"attributes\":{\"POSITION\":0,\"NORMAL\":1,\"TEXCOORD_0\":2,\"TEXCOORD_1\":2},\"material\":0}]}]}";
     return glbOf(json: json, bin: bin);
@@ -257,11 +257,32 @@ fn void mapCases(ref Tally t) {
     t.verdict(name: "ModelReader: a material that names no texture has no map", why: plain ? "" : "it has " + mapsOf(p: m.meshes()[0].primitives()[2]));
 }
 
+// A texture its file tiles without turning it, as most are.
+fn void tiledCase(ref Tally t) {
+    ModelReader reader = ModelReader.make();
+    DynamicArray<string> heard = DynamicArray.empty();
+    Result<Model, Owned<Error>> read = reader.read(bytes: wall(laid: "{\"offset\":[0.25,0.5],\"scale\":[2,3]}"), files: FilesNamed.none(), notices: ref heard);
+    t.verdict(name: "ModelReader: and one scaled and moved without a turn is laid so", why: match (read) {
+        case Ok(value: m): tiledWrong(at: m.textures()[0].placed);
+        case Err(error: e): e.message();
+    });
+}
+
+// What is wrong with it, compared as numbers, since an unturned texture's v takes -0 of its u.
+fn string tiledWrong(TexturePlacement at) {
+    bool placed = at.uFromU == 2.0 && at.uFromV == 0.0 && at.uAt == 0.25 && at.vFromU == 0.0 && at.vFromV == 3.0 && at.vAt == 0.5;
+    return placed ? "" : placedSays(at: at);
+}
+
+fn string placedSays(TexturePlacement at) {
+    return "u is ${at.uFromU} u + ${at.uFromV} v + ${at.uAt}, v ${at.vFromU} u + ${at.vFromV} v + ${at.vAt}";
+}
+
 // How each texture is read, as the file says it, and glTF's defaults where it says nothing.
 fn void textureCases(ref Tally t) {
     ModelReader reader = ModelReader.make();
     DynamicArray<string> heard = DynamicArray.empty();
-    Result<Model, Owned<Error>> read = reader.read(bytes: wall(), files: FilesNamed.none(), notices: ref heard);
+    Result<Model, Owned<Error>> read = reader.read(bytes: wall(laid: "{\"offset\":[0.25,0.5],\"rotation\":1.5707963,\"scale\":[2,3]}"), files: FilesNamed.none(), notices: ref heard);
     string refused = match (read) { case Ok(value: m): ""; case Err(error: e): e.message(); };
     bool tangents = heard.length() == 1 && heard[0].contains(substring: "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE");
     t.verdict(name: "ModelReader: reads a GLB of a picture that does not decode, and says nothing of it, since none is decoded, but of the tangents made for a normal map",
@@ -286,7 +307,7 @@ fn void textureCases(ref Tally t) {
     bool placed = near(a: at.uFromU, b: 0.0) && near(a: at.uFromV, b: 3.0) && near(a: at.uAt, b: 0.25)
         && near(a: at.vFromU, b: -2.0) && near(a: at.vFromV, b: 0.0) && near(a: at.vAt, b: 0.5);
     t.verdict(name: "ModelReader: and laid as KHR_texture_transform says, scaled, turned and moved",
-              why: placed ? "" : "u is ${at.uFromU} u + ${at.uFromV} v + ${at.uAt}, v ${at.vFromU} u + ${at.vFromV} v + ${at.vAt}");
+              why: placed ? "" : placedSays(at: at));
     ModelTexture usual = m.textures()[1];
     TexturePlacement own = usual.placed;
     bool defaults = usual.picture == 1 && !usual.srgb && usual.wrapS == TextureWrap::Repeat && usual.wrapT == TextureWrap::Repeat
@@ -874,6 +895,7 @@ unsafe fn void modelTests(ref Tally t) {
     unlitCases(t: t);
     mapCases(t: t);
     textureCases(t: t);
+    tiledCase(t: t);
     handedCases(t: t);
     copyCases(t: t, m: m);
 

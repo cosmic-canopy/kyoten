@@ -4,7 +4,7 @@
 // and with no GPU, so on every leg; then, natively, one that does not decode said once, on a GPU.
 
 import { std::collections::DynamicArray, std::memory::Owned, std::memory::Shared, std::memory::sameObject, std::time::Instant,
-         std::time::monotonicNow, std::math::F32Vec3, std::math::F32Quat, std::math::F32Mat3,
+         std::time::monotonicNow, std::concurrent::cpuCount, std::math::F32Vec3, std::math::F32Quat, std::math::F32Mat3,
          std::serialization::text::json::JsonValue, std::serialization::text::json::deserializeJsonBuffer,
          kyoten::content::Subtree, kyoten::content::LoadRefusals, kyoten::content::layOver, kyoten::content::asPainted,
          kyoten::content::asPaintedOver, kyoten::content::refuseUnread,
@@ -14,7 +14,7 @@ import { std::collections::DynamicArray, std::memory::Owned, std::memory::Shared
          kyoten::frame::Material, kyoten::frame::Camera, kyoten::frame::Texture, kyoten::frame::TextureWrap, kyoten::frame::TextureFilter,
          kyoten::frame::TextureVector, kyoten::platform::Drawing, kyoten::platform::Screen, kyoten::platform::Pictures,
          kyoten::platform::DecodedPictures, kyoten::platform::Presented, kyoten::platform::FrameWrite,
-         graphics::Texture as LibraryTexture, graphics::MeshStandardMaterial,
+         graphics::Texture as LibraryTexture, graphics::MeshStandardMaterial, graphics::BufferGeometry, graphics::Geometry,
          Tally, pixelPng, brokenPng, besideProgram, saysOf };
 
 export { textureTests };
@@ -51,6 +51,11 @@ fn void readCases(ref Tally t) {
     t.verdict(name: "Texture: a file that is none of them, whatever its name says, is refused, saying so",
               why: words == "it is no PNG, JPEG or KTX2, whatever its name says: its first bytes are none of theirs" ? "" : "it said `" + words + "`");
     t.verdict(name: "Texture: and one cut short within its first bytes", why: readAs(hex: "89504e47").isEmpty() ? "it was read" : "");
+    Texture held = Texture.of(bytes: pixelPng());
+    DynamicArray<uint8> taken = held.takeBytes();
+    isize had = taken.length();
+    isize left = held.bytes().length();
+    t.verdict(name: "Texture: its file is taken out whole, none left", why: had == 70 && left == 0 ? "" : "${had} bytes were taken and ${left} left");
 }
 
 fn JsonValue parsed(const ref string text) {
@@ -108,6 +113,11 @@ fn void paintedCases(ref Tally t) {
     DynamicArray<Subtree> own = treesOf(lower: "{ \"roughness\": 0.75 }", upper: "");
     t.verdict(name: "asPaintedOver: a placement's number is its own or its prefab's where either writes one, else as painted",
               why: expect(got: numbersOf(m: asPaintedOver(laid: placed, prefab: prefab, trees: own)), want: "0.25 0.75 1"));
+    placed.emissive = Color.black();
+    DynamicArray<Subtree> other = treesOf(lower: "{ \"roughness\": 0.75, \"emissive\": { \"r\": 0, \"g\": 0, \"b\": 0 } }", upper: "");
+    DynamicArray<Subtree> rest = treesOf(lower: "{ \"metallic\": 0.25 }", upper: "");
+    t.verdict(name: "asPaintedOver: and so for each of the three, whichever writes it",
+              why: expect(got: numbersOf(m: asPaintedOver(laid: placed, prefab: other, trees: rest)), want: "0.25 0.75 0"));
 }
 
 fn string firstOf(const ref LoadRefusals no) {
@@ -231,6 +241,120 @@ unsafe fn string mapOf(ref Drawing d, uint32 who, bool bumps) {
 unsafe fn Optional<Shared<LibraryTexture>> colourOf(ref Drawing d, uint32 who) {
     Optional<Shared<MeshStandardMaterial>> made = d.standardAt(index: entryOf(d: d, who: who));
     match (made) { case Some(value: m): { return m.map(); } case None: { return Optional::None; } };
+}
+
+// A picture's file of `size` bytes, its end past the picture's: told from another by its length, and never decoded here.
+fn Texture fileOf(isize size) {
+    DynamicArray<uint8> bytes = pixelPng();
+    while (bytes.length() < size) { bytes.add(item: 0); }
+    return Texture.of(bytes: give bytes);
+}
+
+// A library texture's file by its length, and whether it is read as colours or as numbers.
+unsafe fn string readBriefly(Optional<Shared<LibraryTexture>> map) {
+    return match (map) {
+        case Some(value: x): {
+            isize bytes = x.deref().source().file().length();
+            bool colours = match (x.deref().colorSpace()) { case SRGB: true; case _: false; };
+            return "${bytes} " + (colours ? "colours" : "numbers");
+        }
+        case None: "none";
+    };
+}
+
+// Each texture a `Material` names drawn as the map it is, an unlit one's colour alone, a file read once its list is long
+// gone, and one that arrives before anything is painted with it.
+unsafe fn void eachMapCases(ref Tally t) {
+    Drawing d = drawingOf();
+    RenderFrame list = listOf(whole: true);
+    for (isize i = 0; i < 6; i = i + 1) { list.addTexture(slot: cast<uint32>(i), texture: fileOf(size: 71 + i)); }
+    list.addTexture(slot: 7, texture: fileOf(size: 80));
+    Material every = Material.default();
+    every.colorTexture = at(slot: 0);
+    every.normalTexture = at(slot: 1);
+    every.roughnessTexture = at(slot: 2);
+    every.metallicTexture = at(slot: 3);
+    every.occlusionTexture = at(slot: 4);
+    every.emissiveTexture = at(slot: 5);
+    list.addMesh(entry: boxIn(who: 0, look: every));
+    Material flat = Material.default();
+    flat.unlit = true;
+    flat.colorTexture = at(slot: 0);
+    flat.normalTexture = at(slot: 9);
+    list.addMesh(entry: boxIn(who: 1, look: flat));
+    d.apply(list: ref list);
+    Optional<Shared<MeshStandardMaterial>> made = d.standardAt(index: entryOf(d: d, who: 0));
+    string says = match (made) {
+        case Some(value: m): readBriefly(map: m.map()) + ", " + readBriefly(map: m.normalMap()) + ", " + readBriefly(map: m.roughnessMap()) + ", "
+            + readBriefly(map: m.metalnessMap()) + ", " + readBriefly(map: m.aoMap()) + ", " + readBriefly(map: m.emissiveMap());
+        case None: "no material";
+    };
+    t.verdict(name: "Drawing: each of the six is the map it is named for, colour and emissive read as colours and the rest as numbers",
+              why: expect(got: says, want: "71 colours, 72 numbers, 73 numbers, 74 numbers, 75 numbers, 76 colours"));
+    isize shown = partsOf(d: d, who: 1);
+    t.verdict(name: "Drawing: an unlit one waits for its colour's texture alone, whatever else it names",
+              why: shown == 1 ? expect(got: lackedBy(list: list), want: "") : "parts ${shown}");
+
+    // The one at slot 7 came with a whole list that draws nothing painted with it.
+    Material first = Material.default();
+    first.colorTexture = at(slot: 7);
+    RenderFrame second = listOf(whole: false);
+    second.addMesh(entry: boxIn(who: 2, look: first));
+    d.apply(list: ref second);
+    isize ahead = partsOf(d: d, who: 2);
+    t.verdict(name: "Drawing: a texture handed over ahead of what is painted with it is kept, though its list is whole",
+              why: ahead == 1 ? expect(got: lackedBy(list: second), want: "") : "parts ${ahead}");
+    Material bumps = Material.default();
+    bumps.normalTexture = at(slot: 7);
+    RenderFrame third = listOf(whole: false);
+    third.addMesh(entry: boxIn(who: 3, look: bumps));
+    d.apply(list: ref third);
+    t.verdict(name: "Drawing: and its file is let go with the list it is first read in", why: expect(got: lackedBy(list: third), want: "7 "));
+}
+
+// Why the corners of `box`'s front face do not show a picture's top at its top and its left at its left, "" where they do.
+unsafe fn string frontOf(const ref BufferGeometry box) {
+    isize front = 0;
+    isize laid = 0;
+    for (isize i = 0; i < box.getAttribute(name: "position").count(); i = i + 1) {
+        if (box.getAttribute(name: "normal").getZ(index: i) < 0.5) { continue; }
+        front = front + 1;
+        float32 u = box.getAttribute(name: "position").getX(index: i) < 0.0 ? 0.0 : 1.0;
+        float32 v = box.getAttribute(name: "position").getY(index: i) > 0.0 ? 0.0 : 1.0;
+        if (box.getAttribute(name: "uv").getX(index: i) == u && box.getAttribute(name: "uv").getY(index: i) == v) { laid = laid + 1; }
+    }
+    return front == 4 && laid == 4 ? "" : "${laid} of the ${front} corners of its front do";
+}
+
+// Each way a texture is laid a material of its own.
+unsafe fn void laidCases(ref Tally t) {
+    Drawing d = drawingOf();
+    RenderFrame list = listOf(whole: true);
+    list.addTexture(slot: 5, texture: Texture.of(bytes: pixelPng()));
+    for (isize i = 0; i < 6; i = i + 1) {
+        Material m = Material.default();
+        m.colorTexture = at(slot: 5);
+        if (i == 1) { m.textureScale = TextureVector.of(x: 2.0, y: 1.0); }
+        if (i == 2) { m.textureOffset = TextureVector.of(x: 0.0, y: 0.5); }
+        if (i == 3) { m.textureWrap = TextureWrap::Clamp; }
+        if (i == 4) { m.textureFilter = TextureFilter::Nearest; }
+        list.addMesh(entry: boxIn(who: cast<uint32>(i), look: m));
+    }
+    d.apply(list: ref list);
+    string shared = "";
+    for (isize i = 0; i < 5; i = i + 1) {
+        for (isize j = 0; j < i; j = j + 1) {
+            if (entryOf(d: d, who: cast<uint32>(i)) == entryOf(d: d, who: cast<uint32>(j))) { shared = shared + "${j} and ${i} "; }
+        }
+    }
+    t.verdict(name: "Drawing: a scale, an offset, a wrap or a filter of its own is a material of its own", why: shared.isEmpty() ? "" : shared + "share one");
+    isize a = entryOf(d: d, who: 0);
+    isize b = entryOf(d: d, who: 5);
+    t.verdict(name: "Drawing: and two laid alike share one", why: a >= 0 && a == b ? "" : "entries ${a} and ${b}");
+
+    // A box's front face, seen from ahead of it: the top of the picture at its top, its left at its left.
+    Shared<Geometry> box = d.boxGeometry();
+    t.verdict(name: "Drawing: a built-in shape shows a picture's top at its top", why: frontOf(box: box.buffers()));
 }
 
 // Whether two entities' colours are read from one source, and whether they are one texture.
@@ -376,9 +500,23 @@ unsafe fn void drawnCases(ref Tally t) {
 }
 
 @compileFor(ARCH_WASM32)
+unsafe fn void threadCases(ref Tally t) { }
+@compileFor(ARCH_WASM32)
 unsafe fn void toldCases(ref Tally t) { }
 
 // On a GPU: a texture's file that does not decode, said once of that file.
+@compileFor(!ARCH_WASM32)
+unsafe fn void threadCases(ref Tally t) {
+    DecodedPictures asked = DecodedPictures.make(threads: 3);
+    DecodedPictures usual = DecodedPictures.make(threads: 0);
+    int32 three = asked.threadCount();
+    int32 some = usual.threadCount();
+    int32 quarter = cpuCount() / 4;
+    int32 want = quarter < 1 ? 1 : quarter;
+    t.verdict(name: "DecodedPictures: decodes on as many threads as it is asked to, or on a quarter of the cores",
+              why: three == 3 && some == want ? "" : "it has ${three}, and ${some} of the ${want} usual");
+}
+
 @compileFor(!ARCH_WASM32)
 unsafe fn void toldCases(ref Tally t) {
     Screen s = Screen.offscreen(width: 32, height: 32);
@@ -430,5 +568,8 @@ unsafe fn void textureTests(ref Tally t) {
     unreadCases(t: t);
     lifetimeCases(t: t);
     drawnCases(t: t);
+    eachMapCases(t: t);
+    laidCases(t: t);
+    threadCases(t: t);
     toldCases(t: t);
 }

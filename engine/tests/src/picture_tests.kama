@@ -66,9 +66,10 @@ fn ModelTexture textureOf(int32 picture, bool srgb) {
     return m;
 }
 
-// A model of one mesh of six triangles of one material: two painted alike; a third with its normal map read stronger; a
-// fourth with no map; a fifth unlit, painted with its colour; and a sixth with that colour's picture alone. Its pictures:
-// `bricks`, read as colours; `bumps`, read as numbers; and `both`, read as each.
+// A model of one mesh of seven triangles of one material: two painted alike; a third with its normal map read stronger; a
+// fourth with no map; a fifth unlit, painted with its colour; a sixth with that colour's picture alone; and a seventh with one
+// picture read with mip levels and without. Its pictures: `bricks`, read as colours; `bumps`, read as numbers; `both`, read
+// as each; and `levels`, read as colours at one size and at every.
 fn Model painted(DynamicArray<uint8> bricks) {
     DynamicArray<ModelPrimitive> prims = DynamicArray.empty();
     prims.add(item: triangle(look: rough(unlit: false), maps: mapsOf(color: 0, normal: 1, rest: 3, slopes: 0.5)));
@@ -81,12 +82,17 @@ fn Model painted(DynamicArray<uint8> bricks) {
     ModelMaps other = ModelMaps.none();
     other.color = 2;
     prims.add(item: triangle(look: rough(unlit: false), maps: other));
+    ModelMaps sized = ModelMaps.none();
+    sized.color = 4;
+    sized.emissive = 5;
+    prims.add(item: triangle(look: rough(unlit: false), maps: sized));
     DynamicArray<ModelMesh> meshes = DynamicArray.empty();
     meshes.add(item: ModelMesh.of(name: "wall", primitives: give prims));
     DynamicArray<ModelPicture> pictures = DynamicArray.empty();
     pictures.add(item: ModelPicture.of(name: "bricks", bytes: give bricks));
     pictures.add(item: ModelPicture.of(name: "", bytes: pixelPng()));
     pictures.add(item: ModelPicture.of(name: "both", bytes: pixelPng()));
+    pictures.add(item: ModelPicture.of(name: "levels", bytes: pixelPng()));
     DynamicArray<ModelTexture> textures = DynamicArray.empty();
     ModelTexture laid = textureOf(picture: 0, srgb: true);
     laid.wrapS = TextureWrap::Clamp;
@@ -100,6 +106,10 @@ fn Model painted(DynamicArray<uint8> bricks) {
     textures.add(item: textureOf(picture: 1, srgb: false));
     textures.add(item: textureOf(picture: 2, srgb: true));
     textures.add(item: textureOf(picture: 2, srgb: false));
+    textures.add(item: textureOf(picture: 3, srgb: true));
+    ModelTexture one = textureOf(picture: 3, srgb: true);
+    one.levels = TextureLevels::None;
+    textures.add(item: one);
     return Model.pictured(meshes: give meshes, pictures: give pictures, textures: give textures);
 }
 
@@ -214,6 +224,12 @@ unsafe fn void drawnCases(ref Tally t) {
     };
     bool bare = match (litPart(d: d, who: 0, part: 3)) { case Some(value: m): m.map().isNone() && m.normalMap().isNone(); case None: false; };
     t.verdict(name: "Drawing: a primitive with no map has none, though its model has pictures", why: bare ? "" : "it has one");
+    string sized = match (litPart(d: d, who: 0, part: 6)) {
+        case Some(value: m): match (m.emissiveMap()) { case Some(value: x): saysOf(t: x.deref()); case None: "none"; };
+        case None: "no material";
+    };
+    t.verdict(name: "Drawing: and so does one read with mip levels and without",
+              why: sized == "70 bytes, not asked for, kept, srgb, repeat repeat, linear linear, uv 0" ? "" : "it is " + sized);
     bool unlit = match (d.basicAt(index: d.materialOfPart(entity: wall, part: 4))) { case Some(value: b): b.map().isSome(); case None: false; };
     t.verdict(name: "Drawing: an unlit primitive is painted with its colour", why: unlit ? "" : "it is not");
 

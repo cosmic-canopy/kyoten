@@ -108,6 +108,9 @@ type resource DecodedPictures implements Pictures {
         }
     }
 
+    // How many threads it decodes on, none on the web: for the platform's tests.
+    public const fn int32 threadCount() { return this.threads.threads(); }
+
     public unsafe fn DynamicArray<Shared<Texture>> texturesOf(uint32 slot, ref Model model) {
         DynamicArray<Shared<Texture>> out = DynamicArray.empty();
         DynamicArray<ModelPicture> pictures = model.takePictures();

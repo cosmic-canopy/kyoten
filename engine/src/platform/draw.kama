@@ -595,6 +595,8 @@ type resource Drawing {
             case None: { return Optional::None; }
         };
     }
+    // The one geometry every built-in box is drawn with: for the platform's tests.
+    public const fn Shared<Geometry> boxGeometry() { return copy this.box; }
     public const fn isize materialOfPart(Handle entity, isize part) {
         if (!this.keepsMesh(entity: entity)) { return -1; }
         match (this.meshes[cast<isize>(entity.slot())]) {
