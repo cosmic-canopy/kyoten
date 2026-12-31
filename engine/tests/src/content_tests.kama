@@ -599,6 +599,15 @@ fn void appAirAbsorption(ref Tally t) {
     t.verdict(name: "readContent: how much the air takes of a far sound's highs is the highest layer's that says",
               why: quarter == 0.25 && !no.any() ? "" : "${quarter}, " + all(no: no));
 
+    MemorySource real = MemorySource.make(label: "kyoten/content");
+    real.put(path: "app.records.json", text: "{ \"app\": { \"airAbsorption\": 1 } }");
+    MemorySource off = MemorySource.make(label: "content");
+    off.put(path: "app.records.json", text: "{ \"app\": { \"airAbsorption\": 0 } }");
+    LoadRefusals quiet = LoadRefusals.make();
+    Content o = readContent(stack: stackOf(low: give real, high: Optional::Some(value: give off)), no: quiet);
+    float64 turnedOff = o.airAbsorption();
+    t.verdict(name: "readContent: a game's `app.airAbsorption` of 0 takes the air's part away, over the engine's 1", why: turnedOff == 0.0 && !quiet.any() ? "" : "${turnedOff}, " + all(no: quiet));
+
     MemorySource bare = MemorySource.make(label: "content");
     bare.put(path: "cube.records.json", text: "{ \"prefabs\": { } }");
     LoadRefusals nothing = LoadRefusals.make();
@@ -616,6 +625,47 @@ fn void appAirAbsorption(ref Tally t) {
         Content w = readContent(stack: stackOf(low: give wrong, high: Optional::None), no: refused);
         t.verdict(name: "readContent: an airAbsorption of " + much + " is refused, naming the file",
                   why: refused.any() && w.airAbsorption() == 0.0 && all(no: refused).contains(substring: "content/app.records.json: ") ? "" : all(no: refused));
+    }
+}
+
+// How much a game's sounds bend in pitch as they pass (audio.md § Decided, 2026-12-31), as `app.airAbsorption` is read.
+fn void appDopplerFactor(ref Tally t) {
+    MemorySource low = MemorySource.make(label: "kyoten/content");
+    low.put(path: "app.records.json", text: "{ \"app\": { \"dopplerFactor\": 1 } }");
+    MemorySource high = MemorySource.make(label: "content");
+    high.put(path: "app.records.json", text: "{ \"app\": { \"dopplerFactor\": 0.25 } }");
+    LoadRefusals no = LoadRefusals.make();
+    Content c = readContent(stack: stackOf(low: give low, high: Optional::Some(value: give high)), no: no);
+    float64 quarter = c.dopplerFactor();
+    t.verdict(name: "readContent: how much a sound bends as it passes is the highest layer's that says",
+              why: quarter == 0.25 && !no.any() ? "" : "${quarter}, " + all(no: no));
+
+    MemorySource real = MemorySource.make(label: "kyoten/content");
+    real.put(path: "app.records.json", text: "{ \"app\": { \"dopplerFactor\": 1 } }");
+    MemorySource off = MemorySource.make(label: "content");
+    off.put(path: "app.records.json", text: "{ \"app\": { \"dopplerFactor\": 0 } }");
+    LoadRefusals quiet = LoadRefusals.make();
+    Content o = readContent(stack: stackOf(low: give real, high: Optional::Some(value: give off)), no: quiet);
+    float64 turnedOff = o.dopplerFactor();
+    t.verdict(name: "readContent: a game's `app.dopplerFactor` of 0 leaves every pitch as it is, over the engine's 1", why: turnedOff == 0.0 && !quiet.any() ? "" : "${turnedOff}, " + all(no: quiet));
+
+    MemorySource bare = MemorySource.make(label: "content");
+    bare.put(path: "cube.records.json", text: "{ \"prefabs\": { } }");
+    LoadRefusals nothing = LoadRefusals.make();
+    Content b = readContent(stack: stackOf(low: give bare, high: Optional::None), no: nothing);
+    float64 none = b.dopplerFactor();
+    t.verdict(name: "readContent: with no layer saying, it bends by nothing", why: none == 0.0 && !nothing.any() ? "" : "${none}, " + all(no: nothing));
+
+    int32 k = 0;
+    while (k < 2) {
+        string much = k == 0 ? "-0.5" : "1e999";
+        k = k + 1;
+        MemorySource wrong = MemorySource.make(label: "content");
+        wrong.put(path: "app.records.json", text: "{ \"app\": { \"dopplerFactor\": " + much + " } }");
+        LoadRefusals refused = LoadRefusals.make();
+        Content w = readContent(stack: stackOf(low: give wrong, high: Optional::None), no: refused);
+        t.verdict(name: "readContent: a dopplerFactor of " + much + " is refused, naming the file",
+                  why: refused.any() && w.dopplerFactor() == 0.0 && all(no: refused).contains(substring: "content/app.records.json: ") ? "" : all(no: refused));
     }
 }
 
@@ -1498,6 +1548,7 @@ unsafe fn void contentTests(ref Tally t) {
     appAssetHost(t: t);
     appAssetRetry(t: t);
     appAirAbsorption(t: t);
+    appDopplerFactor(t: t);
     appBackgroundThreads(t: t);
     bindingLayers(t: t);
 }

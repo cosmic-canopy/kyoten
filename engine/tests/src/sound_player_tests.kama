@@ -1,7 +1,7 @@
 // kyoten::audio (audio.md § Decided, 2026-12-28): its reader decodes a WAV into the frame's samples, and its player plays
 // what the frame says through the package's mixer, on an output the test drives by hand and listens to: at its record's
 // level through its buses, from where it happened or on what it follows, facing as that does, across zones, its highs taken by
-// the air as far as the game's records say, once its files are in; and with no output it says so once and plays nothing.
+// the air and its pitch bent as it goes as far as the game's records say, once its files are in; and with no output it says so once and plays nothing.
 
 import { std::collections::DynamicArray, std::memory::Owned, std::math::F32Vec3, std::math::F32Quat, Tally, parsed,
          kyoten::frame::Handle, kyoten::frame::SoundId, kyoten::frame::PlaySound, kyoten::frame::SoundQueue,
@@ -385,6 +385,43 @@ fn void airCases(ref Tally t) {
     same(t: t, name: "MixerPlayer: and by as much as its own record says, whatever the game does",
          got: thirtyMetresOff(takes: 1.0, writes: "\"airAbsorption\": 0, ") + " " + thirtyMetresOff(takes: 0.0, writes: "\"airAbsorption\": 1, "),
          want: "-1|-17 0|0");
+}
+
+// How fast a sound plays 30 m to the right, in thousandths of its own pace, its record's text `writes` laid in a game that bends a
+// passing sound by `bends`, it on an entity going right at `goes` metres a second and the listener at `hears`.
+fn string paceOf(float64 bends, const ref string writes, float32 goes, float32 hears) {
+    GameSounds g = GameSounds.make();
+    g.setDopplerFactor(dopplerFactor: bends);
+    string why = g.laySound(name: "motor", tree: parsed(text: "{ " + writes + "\"rolloffFactor\": 0, \"sideSpread\": 0, \"variations\": [ { \"name\": \"a.wav\" } ] }"));
+    g.addFile(slot: 1, path: "a.wav");
+    Room r = Room.of(sounds: give g);
+    // each sample a hundred-thousandth more than the one before, so what is heard says how far in it is
+    DynamicArray<float32> s = DynamicArray.empty();
+    isize i = 0;
+    while (i < 48000) { s.add(item: cast<float32>(i) / 100000.0); i = i + 1; }
+    r.bring(slot: 1, samples: SoundSamples.of(samples: give s, channels: 1, sampleRate: 48000.0));
+    ListenerPlace ear = ears(zone: 0, position: F32Vec3.zero(), turned: 0.0);
+    ear.velocity = v(x: hears, y: 0.0, z: 0.0);
+    r.hearFrom(place: ear);
+    r.entityAt(place: Optional::Some(value: SoundPlace.of(place: spot(zone: 0, position: v(x: 30.0, y: 0.0, z: 0.0)), velocity: v(x: goes, y: 0.0, z: 0.0))));
+    r.askOn(sound: id(slot: 0), entity: h(slot: 5));
+    r.run(samples: FRAME);
+    float32 before = r.sample(channel: 1, n: FRAME - 1);
+    r.run(samples: FRAME);
+    float32 step = (r.sample(channel: 1, n: FRAME - 1) - before) / cast<float32>(FRAME) * 100000.0;
+    int32 pace = thousandths(x: step);
+    return why + "${pace}";
+}
+
+fn void passingCases(ref Tally t) {
+    same(t: t, name: "MixerPlayer: a sound coming plays faster and one going slower, by as much of real air as the game says, and at its own pace where it says none",
+         got: paceOf(bends: 1.0, writes: "", goes: -30.0, hears: 0.0) + " " + paceOf(bends: 1.0, writes: "", goes: 30.0, hears: 0.0) + " "
+              + paceOf(bends: 0.0, writes: "", goes: -30.0, hears: 0.0), want: "1096 920 1000");
+    same(t: t, name: "MixerPlayer: and by as much as its own record says, whatever the game does",
+         got: paceOf(bends: 1.0, writes: "\"dopplerFactor\": 0, ", goes: -30.0, hears: 0.0) + " "
+              + paceOf(bends: 0.0, writes: "\"dopplerFactor\": 1, ", goes: -30.0, hears: 0.0), want: "1000 1096");
+    same(t: t, name: "MixerPlayer: by how the listener goes too, so one that goes with the listener, as a player's own do, keeps its pace",
+         got: paceOf(bends: 1.0, writes: "", goes: 0.0, hears: 30.0) + " " + paceOf(bends: 1.0, writes: "", goes: 30.0, hears: 30.0), want: "1087 1000");
 }
 
 // The most a run's samples on the right differ from 0.5, in thousandths, from frame `from`.
@@ -865,6 +902,7 @@ type resource RefusingDevice implements AudioDevice {
     public fn void close() { }
     public const fn DeviceState state() { return DeviceState::Unopened; }
     public fn DeviceTimestamp timestamp() { return DeviceTimestamp.make(); }
+    public fn int64 nanosNow() { return 0; }
     public fn DeviceUnderruns underruns() { return DeviceUnderruns.make(); }
     public fn Optional<PagePort> pagePort() { return Optional::None; }
     public fn Optional<DeviceEvent> takeEvent() { return Optional::None; }
@@ -981,6 +1019,7 @@ fn void soundPlayerTests(ref Tally t) {
     placeCases(t: t);
     facingCases(t: t);
     airCases(t: t);
+    passingCases(t: t);
     zoneCases(t: t);
     fileCases(t: t);
     lifeCases(t: t);

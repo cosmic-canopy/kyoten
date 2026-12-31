@@ -124,7 +124,9 @@ fn uint8 main() {
     while (i < sounds.sounds()) {
         names.add(item: copy sounds.soundName(index: i));
         float64 air = match (sounds.soundAt(index: i).options()) { case Ok(value: o): o.airAbsorption; case Err(error: e): -1.0; };
+        float64 bend = match (sounds.soundAt(index: i).options()) { case Ok(value: o): o.dopplerFactor; case Err(error: e): -1.0; };
         println(s: "sounding: the air takes ${air} of " + names[i]);
+        println(s: "sounding: passing bends by ${bend} " + names[i]);
         i = i + 1;
     }
 

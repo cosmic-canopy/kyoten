@@ -217,6 +217,7 @@ type resource Content {
     int64 assetApartSet = 0;
     int32 backgroundThreadsSet = 0;
     float64 airAbsorptionSet = 0;
+    float64 dopplerFactorSet = 0;
     SortedMap<string, BindingRecord> bindingsSet = SortedMap.empty();
     InputRecord inputSet = InputRecord.make();
     int32 zoneSizeSet = 64;
@@ -237,7 +238,7 @@ type resource Content {
     friend addSounds[soundSet, busSet];
     friend PartsReading[modelNamedBy];
     friend nextSoundLayer[soundSet, busSet];
-    friend readContent[titleSet, widthSet, heightSet, assetHostSet, assetTriesSet, assetApartSet, backgroundThreadsSet, airAbsorptionSet, bindingsSet, inputSet, startSet, startFileSet, worldKeys, worldValues];
+    friend readContent[titleSet, widthSet, heightSet, assetHostSet, assetTriesSet, assetApartSet, backgroundThreadsSet, airAbsorptionSet, dopplerFactorSet, bindingsSet, inputSet, startSet, startFileSet, worldKeys, worldValues];
     friend addPrefab[prefabTrees, addChildren];
     friend addPlacedModel[prefabTrees];
     friend fillScene[sceneName, placementList, zoneSizeSet, layerAppearsSet];
@@ -283,6 +284,9 @@ type resource Content {
     // How much of what the air takes of a far sound's highs the game's sounds lose, the highest layer's `app.airAbsorption`
     // (audio.md § Decided, 2026-12-30): 1, as much as real air, by the engine's own content; 0, none, when no layer says.
     public const fn float64 airAbsorption() { return this.airAbsorptionSet; }
+    // How much the game's sounds bend in pitch as they and the listener pass, the highest layer's `app.dopplerFactor`
+    // (audio.md § Decided, 2026-12-31): 1, as much as in real air, by the engine's own content; 0, none, when no layer says.
+    public const fn float64 dopplerFactor() { return this.dopplerFactorSet; }
 
     // The start list: the prefabs every world starts with, the highest layer's `app.start`, replaced whole; none when no
     // layer writes one. And the file of the layer that wrote it, which a refusal names, "" for none.
@@ -1570,6 +1574,13 @@ fn Content readContent(const ref LayerStack stack, ref LoadRefusals no) {
                         case Some(value: v): {
                             if (v >= 0.0) { c.airAbsorptionSet = v; }
                             else { no.add(where: file, what: "`app.airAbsorption` is ${v}: it is 0 for none of a far sound's highs lost to the air, 1 for as much as real air takes, or more"); }
+                        }
+                        case None: { }
+                    };
+                    match (a.dopplerFactor()) {
+                        case Some(value: v): {
+                            if (v >= 0.0) { c.dopplerFactorSet = v; }
+                            else { no.add(where: file, what: "`app.dopplerFactor` is ${v}: it is 0 for a sound whose pitch does not bend as it passes, 1 for as much as in real air, or more"); }
                         }
                         case None: { }
                     };

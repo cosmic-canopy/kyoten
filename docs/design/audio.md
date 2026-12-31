@@ -764,3 +764,17 @@ stay kyoten's.
     which no pan does. HRTF does both (the package's AUD-15), and these settings are judged again on it.
   - **Heard and left as it is:** the hum past the face, a guard turning away, a shot 100 m off with the air on, and a
     wall.
+- **2026-12-31, the owner: a sound's pitch bends as it passes, a setting a sound opts into in the package, on in kyoten at real
+  air's strength, and each game can adjust it** (`@kama/audio`'s AUD-30, step 7f, its decision 137; asked in the chat:
+  "Package off, kyoten on").
+  - **The problem.** A car passing at 30 m/s sounded the same coming and going. In air it is 1.6 semitones higher as it comes
+    and 1.5 lower as it goes, which is most of how an ear knows that something passed.
+  - **Why the two differ.** The package's program must set how fast each thing goes, and in what unit. kyoten does both for
+    every game, from its steps, and a teleport is no speed, so nothing shrieks as it is moved.
+  - **What a game writes:** nothing, for real air. `app.dopplerFactor` says how much every sound bends, 0 for none, and a
+    sound's own record says it for that sound. Below 0 or no number is refused, naming the file.
+  - **What does not bend:** a sound that goes as the listener goes, as the player's own do, and one that is not placed.
+  - **A bent sound's length changes with its pitch,** as in air: one going away at 60 m/s lasts 17 % longer, and one coming is
+    over sooner.
+  - **It is smooth at any frame rate.** Each frame aims the pitch at where the two will be over the next two, so it moves
+    along the bend rather than in a step a frame, and it is aimed by when the sound device will take it, which is not even.

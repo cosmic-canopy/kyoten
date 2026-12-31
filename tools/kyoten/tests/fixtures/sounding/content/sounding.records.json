@@ -13,7 +13,7 @@
               "note": "of two files, one after the other" },
     "toll": { "gain": 0.8, "variations": [ { "name": "sounds/short.wav" } ] },
     "unheard": { "variations": [ { "name": "sounds/unheard.wav" } ], "note": "no component names it, so its file is listed and never loaded" },
-    "whirr": { "loop": true, "sideSpread": 0, "airAbsorption": 0, "variations": [ { "name": "sounds/low.wav" } ], "note": "heard at a side in one ear alone, where the others are never, and keeps its highs however far, where the others lose them to the air" } },
+    "whirr": { "loop": true, "sideSpread": 0, "airAbsorption": 0, "dopplerFactor": 0, "variations": [ { "name": "sounds/low.wav" } ], "note": "heard at a side in one ear alone, where the others are never, and keeps its highs however far, where the others lose them to the air, and its pitch as it passes, where the others' bend" } },
   "prefabs": {
     "attic": { "WorldTransform": { "position": { "x": 30, "y": 40 } }, "Camera": { "view": 1 },
                "note": "player 1's cameras are heard from where the one of the lowest view is, whichever comes first: this one is not" },

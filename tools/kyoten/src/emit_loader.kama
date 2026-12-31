@@ -196,6 +196,7 @@ fn string loaderSounds(const ref ImportSet names, const ref Schedule s) {
     t = t + "    LoadRefusals no = LoadRefusals.make();\n";
     t = t + "    " + sounds + " sounds = " + sounds + ".make();\n";
     t = t + "    sounds.setAirAbsorption(airAbsorption: content.airAbsorption());\n";
+    t = t + "    sounds.setDopplerFactor(dopplerFactor: content.dopplerFactor());\n";
     t = t + laidRecords(kind: "buses", lay: "layBus");
     t = t + laidRecords(kind: "sounds", lay: "laySound");
     t = t + "    DynamicArray<" + names.nameOf(path: "kyoten::audio::SoundProblem") + "> problems = sounds.problems();\n";

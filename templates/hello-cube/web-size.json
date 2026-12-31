@@ -612,6 +612,15 @@
       "js": 22299,
       "code": 454582,
       "why": "935 B less, on @kama/graphics d821986: a scene keeps each instance's record as the GPU reads it, so what packed one at each render is gone (its GFX-2), and Khronos's PBR Neutral joins the tone curves (its GFX-28), whose WGSL every game that draws carries, since a camera's curve is chosen as it runs. By the library's own cube the first is 707 B less and the second 439 B more; here the two are not split. The base, kyoten 2a8878b on 887f7e6, measured its record on this machine to the byte."
+    },
+    {
+      "date": "2026-12-31",
+      "kama": "0.9.1232+g94f35abb",
+      "emcc": "7.0.4",
+      "wasm": 432159,
+      "js": 22356,
+      "code": 454515,
+      "why": "67 B less, 124 of the wasm less and 57 of the JS more, on @kama/audio 06dc7a7 and with `app.dopplerFactor` read (docs/design/audio.md § Decided, 2026-12-31). The cube makes no sound and links nothing of the mixer: what is new in it is one more field of the app record, its check and its refusal, and one more number in the engine's own content. Why the whole packs smaller with that in it was not looked for."
     }
   ]
 }

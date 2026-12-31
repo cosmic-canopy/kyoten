@@ -6,8 +6,9 @@
 // level worked out by hand: each file holds one steady level, `short` and `long` at 0.5 and `low` at 0.25 of full scale. A
 // sound at a side is heard 81 degrees round of its 90, 0.078 of it in the far ear and 0.997 in the near one (audio.md
 // § Decided, 2026-12-30), unless its record says not. One whose record gives it a cone is whole from ahead of what it is on
-// and quieter from behind; and each says how much the air takes of its highs far off. Then the build is run on records
-// changed since, which its loader refuses in the build's own words (`misheard`, in refusal_tests.kama).
+// and quieter from behind; and each says how much the air takes of its highs far off, and how much it bends as it passes,
+// which is heard in how long one that goes away lasts. Then the build is run on records changed since, which its loader
+// refuses in the build's own words (`misheard`, in refusal_tests.kama).
 //
 // On the page (`browser:sounding`, audio.md § Decided, 2026-12-29) its generated `run` plays the output the page has, and
 // the page prints what it hears: `yardfan` alone sounds that late, at a level no other of its sounds has. The tool builds
@@ -193,7 +194,10 @@ unsafe fn void soundingTests(ref Tally t, ref Setup s) {
     // The fan's source is on in steps 13 and 14. In 14 two listeners become player 1's, the wearer's and the shadow's: the
     // wearer's hears, made first, and it faces along -X, so what is 2 m along -Z of it is at its right.
     t.verdict(name: "sounding: a source that is off is not listed", why: timesIn(text: ran.said(), what: "whirr kept") == 2 ? "" : ran.said());
-    t.verdict(name: "sounding: one that is on is heard on its entity, in one ear alone, as its record's `sideSpread` of 0 says", why: framed(ran: ran, at: "13+0", a: "whirr kept on 14, 0:31,0,0 at 0 m/s; from 0:30,0,0; ", b: "heard 0|250"));
+    // The hum goes away at 60 m/s, so it is read at 343.3 / 403.3 of its speed and its 3,600 frames last 4,229: it is heard to
+    // the end of its fifth frame, 4 m off, where at its own pitch it was over by the middle of it.
+    t.verdict(name: "sounding: one that is on is heard on its entity, in one ear alone, as its record's `sideSpread` of 0 says, over the hum, which lasts longer as it goes, its pitch bent down",
+              why: framed(ran: ran, at: "13+0", a: "on 9 is 1:-30,0,0 at 60 m/s; whirr kept on 14, 0:31,0,0 at 0 m/s; from 0:30,0,0; ", b: "heard 10|375"));
     t.verdict(name: "sounding: past its file's end, from player 1's `Listener` once there is one, over any camera, the first made of two, the way it faces",
               why: framed(ran: ran, at: "14+0", a: "whirr kept on 14, 0:31,0,0 at 0 m/s; from 0:31,0,2; ", b: "heard 0|125"));
     t.verdict(name: "sounding: and until it is off", why: framed(ran: ran, at: "15+0", a: "from 0:31,0,2; ", b: "heard 0|0"));
@@ -202,6 +206,8 @@ unsafe fn void soundingTests(ref Tally t, ref Setup s) {
     t.verdict(name: "sounding: and is quieter behind it", why: framed(ran: ran, at: "17+0", a: "siren asked in 17 on 22; ", b: "heard 0|100"));
     t.verdict(name: "sounding: the air takes a far sound's highs as real air does by the engine's content, and none of one whose record says so",
               why: ran.says(what: "sounding: the air takes 1 of bell") && ran.says(what: "sounding: the air takes 0 of whirr") ? "" : ran.said());
+    t.verdict(name: "sounding: a sound that passes bends as in real air by the engine's content, and not at all where its record says so",
+              why: ran.says(what: "sounding: passing bends by 1 bell") && ran.says(what: "sounding: passing bends by 0 whirr") ? "" : ran.said());
     t.verdict(name: "sounding: and nothing asked for goes unplayed with a notice", why: ran.code() != 0 || ran.says(what: "said: ") ? "exit or notice: " + ran.said() : "");
 
     // The game's generated `run`, which opens no output under `--no-window`.
@@ -282,11 +288,18 @@ unsafe fn void soundingTests(ref Tally t, ref Setup s) {
     string records = "sounding.records.json";
     string recordsAt = s.fixture(at: "sounding/content/" + records);
     string recordsWere = read(path: recordsAt);
-    write(path: recordsAt, text: recordsWere.replace(old: "{ \"app\": { ", with: "{ \"app\": { \"airAbsorption\": 0.5, "));
+    write(path: recordsAt, text: recordsWere.replace(old: "{ \"app\": { ", with: "{ \"app\": { \"airAbsorption\": 0.5, \"dopplerFactor\": 0.25, "));
     Ran thinner = s.play(game: "sounding", name: "debug", options: none());
     write(path: recordsAt, text: recordsWere);
     t.verdict(name: "sounding: and by as much as the game's own app record says, but for that one",
               why: thinner.says(what: "sounding: the air takes 0.5 of bell") && thinner.says(what: "sounding: the air takes 0 of whirr") ? "" : thinner.said());
+    t.verdict(name: "sounding: and so of how much one bends",
+              why: thinner.says(what: "sounding: passing bends by 0.25 bell") && thinner.says(what: "sounding: passing bends by 0 whirr") ? "" : thinner.said());
+    // At a quarter it is read at 0.958 of its speed and is over in 3,757 frames, before the end of its fifth.
+    t.verdict(name: "sounding: and heard so, the hum bent a quarter as much over before then",
+              why: framed(ran: thinner, at: "13+0", a: "whirr kept on 14, 0:31,0,0 at 0 m/s; from 0:30,0,0; ", b: "heard 0|250"));
+    refusedAtLoad(t: t, s: s, name: "sounding: a bend of less than none is refused at load, naming the file", file: records, old: "{ \"app\": { ",
+                  new_: "{ \"app\": { \"dopplerFactor\": -1, ", want: "`app.dopplerFactor` is -1: it is 0 for a sound whose pitch does not bend as it passes, 1 for ");
     refusedAtLoad(t: t, s: s, name: "sounding: less than none is refused at load, naming the file", file: records, old: "{ \"app\": { ",
                   new_: "{ \"app\": { \"airAbsorption\": -1, ", want: "`app.airAbsorption` is -1: it is 0 for none of a far sound's highs lost to the air, 1 for ");
     refusedAtLoad(t: t, s: s, name: "sounding: a prefab's misspelt sound is refused at load in the build's words", file: records,

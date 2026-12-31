@@ -47,6 +47,7 @@ type resource AppRecord {
     @field(name: "assetRetry") Optional<AssetRetryRecord> assetRetryField = Optional::None;
     @field(name: "backgroundThreads") Optional<int32> backgroundThreadsField = Optional::None;
     @field(name: "airAbsorption") Optional<float64> airAbsorptionField = Optional::None;
+    @field(name: "dopplerFactor") Optional<float64> dopplerFactorField = Optional::None;
     @field(name: "note", default) string noteField = "";
 
     public default ctor make() { }
@@ -72,6 +73,10 @@ type resource AppRecord {
     // real air, 0 none; None when this record says nothing of it, so a lower layer's stands. A sound's own record may say
     // otherwise of that sound.
     public const fn Optional<float64> airAbsorption() { return this.airAbsorptionField; }
+    // How much its sounds bend in pitch as they and the listener pass (audio.md § Decided, 2026-12-31): 1 as much as in real
+    // air, 0 none; None when this record says nothing of it, so a lower layer's stands. A sound's own record may say
+    // otherwise of that sound.
+    public const fn Optional<float64> dopplerFactor() { return this.dopplerFactorField; }
     public const fn const ref string note() { return this.noteField; }
 }
 

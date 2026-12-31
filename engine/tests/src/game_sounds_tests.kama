@@ -39,6 +39,13 @@ fn string airOf(const ref GameSounds g, isize index) {
     return "${air}";
 }
 
+// How much sound `index` bends as it passes, in hundredths of real air's.
+fn string bendOf(const ref GameSounds g, isize index) {
+    SoundOptions o = match (g.soundAt(index: index).options()) { case Ok(value: x): x; case Err(error: e): panic(msg: "no options"); };
+    int32 bend = cast<int32>(o.dopplerFactor * 100.0);
+    return "${bend}";
+}
+
 fn void laid(ref Tally t) {
     GameSounds g = GameSounds.make();
     string why = g.laySound(name: "boom", tree: parsed(text: "{ \"gain\": 0.5, \"bus\": \"effects\", \"variations\": [ { \"name\": \"a.wav\" }, { \"name\": \"b.wav\", \"weight\": 3 } ] }"));
@@ -56,6 +63,14 @@ fn void laid(ref Tally t) {
     whys = whys + far.laySound(name: "c", tree: parsed(text: "{ \"gain\": 0.25 }"));
     same(t: t, name: "GameSounds: a sound loses to the air as much of its highs as the game says, unless its record says how much",
          got: airOf(g: far, index: 0) + " " + airOf(g: far, index: 1) + " " + airOf(g: far, index: 2) + whys, want: "0 50 200");
+    GameSounds passing = GameSounds.make();
+    string bent = passing.laySound(name: "a", tree: parsed(text: "{ }"));
+    passing.setDopplerFactor(dopplerFactor: 0.5);
+    bent = bent + passing.laySound(name: "b", tree: parsed(text: "{ }"));
+    bent = bent + passing.laySound(name: "c", tree: parsed(text: "{ \"dopplerFactor\": 2 }"));
+    bent = bent + passing.laySound(name: "c", tree: parsed(text: "{ \"gain\": 0.25 }"));
+    same(t: t, name: "GameSounds: a sound bends as it passes by as much as the game says, unless its record says how much",
+         got: bendOf(g: passing, index: 0) + " " + bendOf(g: passing, index: 1) + " " + bendOf(g: passing, index: 2) + bent, want: "0 50 200");
     string busWhy = g.layBus(name: "effects", tree: parsed(text: "{ \"gain\": 0.5, \"parent\": \"master\" }"));
     busWhy = busWhy + g.layBus(name: "effects", tree: parsed(text: "{ \"gain\": 0.25 }"));
     isize buses = g.buses();
