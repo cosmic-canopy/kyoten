@@ -3307,12 +3307,17 @@ and kyoten takes them). **A sound at a side is never in one ear alone, and one n
 - **What was heard and stands:** the player's own footsteps in both ears, a guard turning away, a shot 100 m off with the
   air at 1, and a wall.
 - **kyoten takes it** (`design/audio.md` § Decided, 2026-12-30): no line of the engine changed, since a sound's record is
-  the package's own. The engine's 2,348 cases natively in debug and the tool's 1,127 native cases, fps and the hello cube
+  the package's own. The engine's 2,360 cases natively in debug and the tool's 1,127 native cases, fps and the hello cube
   among them, none failed once the levels at a side were worked out again by hand; `sounding` on its page too, in both
   pinned browsers, debug and release. fps is 115 B less (`17c13eb`) and sounds
   as it did, placing none of its sounds; the hello cube is the same to the byte.
-- **CI:** kyoten's run on `d3f1490` (52883174458) is green on all ten jobs. kama-audio's on `2d63890` (52883137280) is green
-  on Linux and Windows, its macOS job given no runner.
+- **The web sizes of `956897b`,** the Windows box's, which this session's push is on top of: the hello cube 97 B over its record
+  and fps 454, which its own CI run would have failed on. No code grew. Its two functions for the engine's tests moved the
+  lines below them, a trap carries its line, and brotli packs the new numbers worse, the wasm's size before it the same to
+  the byte. Both are recorded with that reason (fps `26bf232`).
+- **CI:** kyoten's run on `d3f1490` (52883174458) is green on all ten jobs. The one on `956897b` (52912922342) had two of ten
+  green and none red when this session's push ended it; the run on this push holds its cases too. kama-audio's on
+  `2d63890` (52883137280) is green on Linux and Windows, its macOS job given no runner.
 - **The next session starts here:**
   - *First,* read kama-audio's newest run and kyoten's: this session's own were not read to their end.
   - *Then the package again,* `../kama-audio/AGENTS.audio.md` § Where things stand, its **Next**: step 7's Doppler, which

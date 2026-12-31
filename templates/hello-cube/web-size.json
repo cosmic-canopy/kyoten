@@ -594,6 +594,15 @@
       "js": 22299,
       "code": 455420,
       "why": "how much of its highs a far sound loses to the air is a game's to say in its app record (docs/design/audio.md § Decided, 2026-12-30), 339 B: the field read, laid over the engine's own, and refused below 0. This game plays no sound, and its page carries no audio code."
+    },
+    {
+      "date": "2026-12-31",
+      "kama": "0.9.1232+g94f35abb",
+      "emcc": "7.0.4",
+      "wasm": 433218,
+      "js": 22299,
+      "code": 455517,
+      "why": "97 B with no code grown: 956897b added two functions no game calls, for the engine's tests, and each line below them in draw.kama and pictures.kama moved by two or three. A trap carries its line, so 792 bytes of the wasm differ, its size before brotli the same 1,711,729 B, and brotli packs them 97 B worse."
     }
   ]
 }
