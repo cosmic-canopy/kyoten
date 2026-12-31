@@ -1381,6 +1381,7 @@ fn ToneMapping curveOf(FrameToneMapping t) {
         case None: ToneMapping::None;
         case AgX: ToneMapping::AgX;
         case BlenderAgX: ToneMapping::BlenderAgX;
+        case Neutral: ToneMapping::Neutral;
     };
 }
 

@@ -8832,3 +8832,32 @@ the chat that day.
       the floor and the blue crate, the engine's own boxes, which the yard's records paint.
     - **The pieces' shapes did not move,** by their bounds and triangle counts, so the player collides with them as
       before.
+
+- **2026-12-30, the owner: Blender's AgX stays the default for now, Khronos's Neutral joins it as a choice, and the
+  default is chosen once there are more environments to judge by** (the 112th session, after the FPS demo was shown them
+  under five curves: "I think I would need to see it in more situations to judge... I actually like the look of the
+  neutral a bit more from these... but I feel like that may be deceiving. It seems like we should be ok to keep it...
+  maybe even as the default for now so we should roadmap choosing one when we have more environments to judge. I like
+  having more options to compare").
+  - **It settles the first publish's open question** (2026-11-17, question 2): `@kama/graphics` stays published with AgX
+    on its credit alone. **Neither request for a licence has been sent.** The two drafts wait on this machine, the
+    owner's to post (`.scratch/s34/agx/licence-request.md`, `licence-request-sobotka.md`). The package's notices said
+    that the author had been asked and that nothing was published before the answer; both were untrue, and are corrected
+    (kama-graphics `2665f14`).
+  - **Read again at source, 2026-12-30:** EaryChow/AgX_LUT_Gen, EaryChow/AgX, sobotka/AgX and
+    sobotka/SB2383-Configuration-Generation still state no licence. three.js and Godot offer AgX and default to no curve
+    (`NoToneMapping`, `TONE_MAPPER_LINEAR`). Godot's shader says it is "based off of the script" that makes Blender's
+    table, and Filament's, which three.js's comes from, that its matrices are "taken from Blender's implementation",
+    naming EaryChow's file.
+  - **What was compared:** the demo's view as it is, and with 4 and 16 times the light, and nine colours over 12 stops,
+    under Blender's AgX, three.js's AgX, Neutral, ACES and no curve, worked outside the engine from the demo's own
+    linear light and held to the engine's frames for the three it has. The sheets and their scripts are in
+    `.scratch/s112/agx/` on this machine.
+    - **Neutral** keeps a strong colour strong and its darks darker, and a pale wall goes flat white sooner. **Blender's
+      AgX** is softer, and the same wall keeps its detail in strong light.
+    - **The owner's doubt is right:** nothing in the demo is brighter than 0.53, with no sky, no shadows and no bright
+      lamp, so what a curve is for, bringing strong light into range, hardly shows in it. Khronos made Neutral for a
+      well-exposed product under grey light.
+  - **Neutral is a choice on every camera** (`"toneMapping": "Neutral"`), on `@kama/graphics`' GFX-28 (`d821986`).
+  - **The default is KYR-104's,** a row of its own. Changing it is a word in the library's cameras and one in kyoten's
+    `Camera`; what changes with it is each game that names no curve.

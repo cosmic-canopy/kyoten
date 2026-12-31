@@ -21,9 +21,10 @@
 export { Camera, ToneMapping };
 
 // A camera's tone mapping, read and written by its case name, as `@kama/graphics` offers it: `None`, the light clamped;
-// `AgX`, Troy Sobotka's curve; `BlenderAgX`, Blender's AgX with its look, the library's default.
+// `AgX`, Troy Sobotka's curve; `BlenderAgX`, Blender's AgX with its look, the library's default; and `Neutral`, Khronos's
+// PBR Neutral, a painted colour shown as it is painted.
 @generate(Serializable, Deserializable)
-type enum ToneMapping { None, AgX, BlenderAgX }
+type enum ToneMapping { None, AgX, BlenderAgX, Neutral }
 
 @generate(Serializable, Deserializable)
 type value Camera {

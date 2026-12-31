@@ -147,6 +147,12 @@ fn void cameraRecord(ref Tally t) {
         if (!ok) { why = "a field the record leaves out lost its default, or one it sets was not taken"; }
     }
     t.verdict(name: "render: a Camera record names its tone mapping by its case name, laid over the defaults", why: why);
+    Camera painted = Camera.make();
+    JsonDeserializer n = JsonDeserializer.make(src: "{\"toneMapping\": \"Neutral\"}", strict: true);
+    Result<Unit, Owned<Error>> laid = painted.mergeFrom(r: n);
+    string refused = match (laid) { case Ok(value: u): ""; case Err(error: e): e.message(); };
+    t.verdict(name: "render: a Camera record names Khronos's Neutral",
+              why: painted.toneMapping == ToneMapping::Neutral ? "" : "it is another: " + refused);
 }
 
 fn void lightDefault(ref Tally t) {

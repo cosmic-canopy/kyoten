@@ -348,6 +348,33 @@ unsafe fn void lightCases(ref Tally t) {
                   ? "" : "ambient ${ambient} ${ambientHex}, background ${behind}");
 }
 
+// Each tone mapping a camera names is the library's of that name, a view drawn through each.
+unsafe fn void curveCases(ref Tally t) {
+    Drawing d = Drawing.make(target: Optional::None);
+    RenderFrame list = listOf(whole: true, zone: 16);
+    InlineArray<FrameToneMapping>#(4) named = [FrameToneMapping::None, FrameToneMapping::AgX, FrameToneMapping::BlenderAgX, FrameToneMapping::Neutral];
+    InlineArray<ToneMapping>#(4) theirs = [ToneMapping::None, ToneMapping::AgX, ToneMapping::BlenderAgX, ToneMapping::Neutral];
+    isize i = 0;
+    while (i < 4) {
+        Camera c = Camera.default();
+        c.toneMapping = named[i];
+        list.addCamera(entry: DrawnCamera.of(entity: entity(slot: cast<uint32>(i), generation: 0), pose: poseAt(zx: 0, x: 0.0, y: 0.0, z: 0.0), cuts: 0, camera: c, entered: true));
+        i = i + 1;
+    }
+    d.apply(list: ref list);
+    string why = "";
+    i = 0;
+    while (i < 4) {
+        bool same = match (d.viewOf(entity: entity(slot: cast<uint32>(i), generation: 0))) {
+            case Some(value: v): v.deref().toneMapping() == theirs[i];
+            case None: false;
+        };
+        if (!same) { why = why + "the one at ${i} is another; "; }
+        i = i + 1;
+    }
+    t.verdict(name: "Drawing: each tone mapping a camera names is the library's of that name", why: why);
+}
+
 // A camera is a view of the flat scene, its settings and its place its camera's; into the target the drawing was given.
 unsafe fn void cameraCases(ref Tally t) {
     Shared<RenderTarget> target = new RenderTarget.make(width: 32, height: 16);
@@ -761,6 +788,7 @@ unsafe fn void drawTests(ref Tally t) {
     leavingCases(t: t);
     lightCases(t: t);
     cameraCases(t: t);
+    curveCases(t: t);
     zoneCases(t: t);
     drawnViewCases(t: t);
 }
