@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-30, the 112th session's end)
+## Where it stands (2026-12-31, the 112th session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -1461,10 +1461,19 @@ laid out c5:
   95,775 B, found by the package's own web-size record; and a picture found not to decode by a run's last frame was
   never said, found by the `meshed` fixture.
 - **`engine/THIRD-PARTY-NOTICES.md` names what a game that draws carries:** three.js's, colour-science's,
-  meshoptimizer's, Basis Universal's and Zstandard's notices, which it had left out since kyoten first drew. **For the
-  owner:** `@kama/graphics` was published, 0.1.0 on 2026-12-12 and 0.2.0 on 2026-12-28, while the source of its AgX
-  table states no licence. That was the owner's to decide at the first publish (rendering.md § Decided, 2026-11-17,
-  question 2), and no decision is recorded.
+  meshoptimizer's, Basis Universal's and Zstandard's notices, which it had left out since kyoten first drew.
+- **The tone curve** (rendering.md § Decided, 2026-12-30, its last entry). The owner compared the FPS demo's view under
+  five curves. Blender's AgX stays the default for now; Khronos's Neutral is a choice on every camera
+  (`"toneMapping": "Neutral"`), on kama-graphics' GFX-28 (`d821986`), which `.siblings` names; and the default is chosen
+  when there are more environments to judge by (KYR-104). `@kama/graphics` stays published with AgX on its credit alone.
+  No request for a licence has been sent, and the two drafts are the owner's to post.
+- **A miss of this session's:** `956897b` was pushed with its web sizes unmeasured, on the ground that no game calls the
+  two functions it adds. They moved the lines below them, which traps name, and both records were passed (the Mac's
+  session of 2026-12-30 into 31, below, which mended them). Any line in `engine/src` is measured before its push.
+- **At the session's end,** on the Mac's `2a8878b` with Neutral and the library at `d821986`: the engine's 2,362 cases,
+  `kyoten check` on the engine, vr's check, the hello cube's 17, fps's 78 and `sounding`'s 51, natively in debug, none
+  failed. The web code is the hello cube's 454,582 B and fps's 1,368,160, 935 and 875 B less, since the library's scene
+  keeps its records. fps's JS alone is 81 B more, its tokens the same in another order, which brotli packs worse.
 - **Web code:** the hello cube 455,081 B, 8,590 more though it paints nothing, none of it a decoder. By function, in
   raw bytes: 14,449 lay a `Material`'s records over one another, some of it there before; 5,528 refuse a texture a mod
   writes for a game built with none; and 5,246 read a texture's two field types. fps is 1,360,161 B, 19,987 more. Its
@@ -1482,12 +1491,10 @@ laid out c5:
   failed cases of their own on a full machine.
 
 **Next:**
-- **First, read CI's run 52912922342** on `956897b`, job by job, and fix a red one: it adds test cases alone. The run
-  before it, 52883174458 on the Mac's `d3f1490`, step 14 and the Mac's audio work whole, is green on all ten jobs,
-  macOS's three among them.
-- **`.siblings` still names kama-graphics `887f7e6`.** The Linux box's commits past it mend that commit's own CI, red on a
-  web-size check and on a stack in macOS's Firefox. Moving the line is a commit of its own, with the hello cube's web
-  code measured and fps's record, which is about 944 B over there (the Mac's second session of 2026-12-30, below).
+- **First, read CI's run 52949085481** on `68a266f`, job by job, and fix a red one: Neutral, and `.siblings` at
+  kama-graphics `d821986`, whose own CI is green. 52883174458 on the Mac's `d3f1490`, step 14 and the Mac's audio work
+  whole, is green on all ten jobs, macOS's three among them. The two runs after it were each stopped by the next push,
+  no job of theirs red.
 - **Then fps's first weapon and targets** (KYR-65; design/examples.md § Decided, 2026-12-28): a hitscan weapon fired
   through an action and resolved in Constraints, and targets that take the hit. Its questions come first, asked of the
   owner. The one they rest on is `kyoten::physics`' ray query: what a processor writes to ask, which layers a ray meets
