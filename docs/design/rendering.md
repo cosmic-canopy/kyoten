@@ -8720,11 +8720,111 @@ the chat that day.
   - **To check when the second is reached:** an indirect draw whose first instance is not 0 needs WebGPU's optional
     `indirect-first-instance`, which MDN does not mark as in every browser; the specification's words were not read.
     Without it, each group's run of the list is bound at an offset.
+  - **Checked** (2026-12-30; the sources and their commits are in `.scratch/peers/indirect-2026-12-30/` on the Linux
+    box). **Every browser has it, so the second rung may count on it, with the CPU's culling where a device does not:**
+    - *The specification:* without the feature, a draw whose `firstInstance` is not zero "will be treated as a no-op",
+      so what is lost is a group that silently is not drawn, never an error (gpuweb `375fd01`, `spec/index.bs:13522`).
+    - *Chrome,* by Dawn's source at `522bc7a`: always on Direct3D 12 and Metal, and on Vulkan where the device has
+      `drawIndirectFirstInstance`. *Safari,* by WebKit's at `b57d5ec`: always. *Firefox:* its source at `17b72f4` maps
+      it to wgpu's, and MDN's data still says it does not have it.
+    - *Asked of the adapters here,* the pinned Chrome for Testing 157 and Firefox 160 on the RTX 4090 both offer
+      `indirect-first-instance` and `timestamp-query`.
+    - *A device without it:* Bevy culls on the GPU only where the device has `INDIRECT_FIRST_INSTANCE`, and otherwise
+      steps down (`gpu_preprocessing.rs:1632-1668` at `0c53517`). A run bound at an offset is then not needed: a list
+      the CPU writes draws the same frame, and is built.
+  - **Read for GPU-6, a pass's GPU time:** timestamps are written at a pass's beginning and end, `timestampWrites`, on
+    both legs. A browser must reduce their precision, isolated page or not, and a negative difference may come and "can
+    safely be discarded" (`spec/index.bs:14886-14905`). A time is known only some frames after its render:
+    - *three.js r187:* `trackTimestamp`, off by default; a promise the program awaits resolves the queries and gives the
+      total, each pass's kept by name beside it (`WebGPUTimestampQueryPool.js:96-250`).
+    - *Unity 6.3:* `FrameTimingManager` "provides results with a set delay of four frames", the whole frame's time, and
+      the Profiler has the detail (Manual, Frame timing manager introduction).
+    - *Bevy `0c53517`:* `RenderDiagnosticsPlugin`, added by the program, each pass's time by its name in the store all
+      its diagnostics are read from (`bevy_render/src/diagnostic/mod.rs`).
+    - *Godot `b729a56`:* asked for a viewport, `viewport_set_measure_render_time`, and read as the last frame's; its
+      docs warn that a GPU with little to do lowers its clock, so a capped frame reads slower
+      (`doc/classes/RenderingServer.xml:4172`).
+  - **Read for the second rung, when a scene is culled on the GPU:** Bevy's is "automatically enabled on supported
+    hardware", a component on a camera turning it off, which "generally reduces rendering performance"
+    (`bevy_render/src/view/mod.rs:911-927`). Unity's GPU Resident Drawer is a setting a project turns on, an object
+    leaving it by a component, and its occlusion culling a second one: "If occlusion culling doesn't have a big effect
+    on your scene, rendering time might increase" (Manual, Enable GPU occlusion culling in URP).
+  - **The questions these bring, none asked yet:**
+    1. how a program reads a pass's GPU time, being known only some frames later;
+    2. what `info()`'s `culled` and `triangles` say once only the GPU knows them;
+    3. whether a scene is culled on the GPU always or past a size, which is measured first: 100,000 instances cost the
+       CPU 0.9 ms a view;
+    4. whether `@kama/gpu` offers multi-draw, which wgpu-native has and the specification does not (Dawn has a feature
+       of its own for it).
 - **2026-12-30, the owner: a record is packed whole before the track's second rung** ("you can start the next session
   with your rec"). A flat scene packs each changed record of 192 bytes a byte at a time, 62 % of the program's time in a
   frame where all 100,000 instances move (research/graphics.md § 12). Culling in compute does not remove it, since a
   moved instance's record goes up either way, so it comes before `@kama/gpu`'s GPU-6 and GPU-7. The rest of the order
   stands. How it is written is the piece's first question.
+- **2026-12-30, the owner: a scene keeps each record as the GPU reads it, and no other copy of its matrices** ("if B is
+  the better and faster option I say yes on your rec"). The piece's first question, asked with both ways built and
+  timed.
+  - **Decided:** a record is one typed value, `ObjectRecord`, laid out as WGSL's `Object`, and a flat scene's array of
+    them is where an instance's world matrix, its previous one, its normal matrix, its colour, its cell and its flags
+    are kept. Placing an instance writes them there, a render packs nothing, and the array goes up as it lies.
+  - **A correction to how the question was first put** (FIRST-SLICE, the 2026-12-29 session): kama has a way from an
+    array of another type to a `ConstView<uint8>`, and had it on the pin. `@generate(BytesViewable)` proves a plain
+    value holds no padding, and a view of an array of such values gives `bytes()`, the same memory with no copy (kama's
+    SPEC § The bytes of a plain value; its `tests/bytes_view_arrays.kama`). So no C function, no change to
+    `@kama/gpu`'s `writeBuffer` and no unsafe cast is needed. What it lacks is the proof on std::math's own types, so
+    the record holds a matrix as 16 floats (KAMA_GAPS KY-108).
+  - What the peers do:
+    - **The record is the copy kept.** Bevy `0c53517`: a mesh's previous transform is read back out of the buffer that
+      goes up, `current_input_buffer.get_unchecked(current_uniform_index).world_from_local`, and the new record set in
+      its place, `current_input_buffer.set(current_uniform_index, self.mesh_input_uniform)`
+      (`crates/bevy_pbr/src/render/mesh.rs:1602-1611`). three.js r187's `InstancedMesh` keeps its matrices in
+      `instanceMatrix`, a `Float32Array` of 16 for each that goes up (`src/objects/InstancedMesh.js:57`).
+    - **A record filled again every frame.** Godot `b729a56`: an `InstanceData` made from each element's own transform
+      and stored whole, `curr_gpu_ptr[p_render_list][i + p_offset] = instance_data`
+      (`render_forward_clustered.cpp:844-895`).
+    - None of the three writes a record a byte at a time.
+  - **Measured,** 100,000 instances all moving, ms of CPU a frame, the least of 24 frames over 2 or 3 runs taken in
+    turn, the calls that place them included, which this moves work into; natively on the Linux box's RTX 4090, and on
+    the page in the pinned browsers:
+
+    | | Before | (A) both kept | (B) the record alone |
+    |---|---|---|---|
+    | natively, `moving` | 23.81 | 7.45 | 6.11 |
+    | natively, `node` | 23.95 | 8.38 | 6.31 |
+    | Chrome for Testing, `moving` | 33.47 | 7.49 | 6.56 |
+    | Chrome for Testing, `node` | 33.44 | 8.77 | 7.27 |
+    | Firefox, `moving` | 40.56 | 14.30 | 12.64 |
+    | Firefox, `node` | 42.56 | 14.54 | 13.88 |
+
+    An instance's arrays take 205 bytes, where they took 369. A scene that stands still costs what it did, but for one:
+    10,000 instances that share nothing, all in view, take 2 to 5 % more, 0.3 to 0.8 ms of about 16, by this change and
+    not GFX-27, each timed alone. What it is was not traced (research/graphics.md § 12).
+  - **Rejected:** (A), the scene's separate arrays kept and each changed record made whole from them at the render, 1 to
+    2 ms slower at 100,000 and holding every matrix twice.
+  - **Settled as it was built:** a record's cell and its mirroring are kept a second time, in small arrays beside it. A
+    render reads the cell of every instance and the mirroring of every group, moved or not, and reading them out of
+    records 192 bytes apart cost 0.6 ms a frame in a scene of 10,000 that share nothing.
+  - **Built** in `@kama/graphics` (`334758c`, and `f077dff` for the cases its mutations asked for): `ObjectRecord` in
+    `src/object_record.kama`, and `putRecord`, `one`, `packed`, `worlds`, `befores` and `normals` gone from
+    `src/scene.kama`. The shaders, the scatter's layout and every golden are as they were.
+    - **Test-first:** 13 cases hold a record's 192 bytes to the byte packer it replaces, kept in the test: at the
+      identity, mirrored, coloured, moved, in the farthest cells, and 200 of random numbers.
+    - **Mutations:** 33. 31 were run first and 29 caught. The two missed were in code this did not change: an instance
+      moved in two frames running, whose previous matrix is the first's, and one made in a dropped one's record, at the
+      identity until it is placed. Each has a case now, and so has one made in a mirrored one's record; the two were
+      caught on them, and so were two more of the same place.
+    - **The whole gate passes** on the pin, 0.9.1232, before GFX-27 was laid under it: 2,145 cases natively, 2,192 in
+      Firefox and 2,232 in Chrome for Testing, debug and release, every golden held and none redrawn. On kama's newest,
+      0.9.1402 (`f32c4511`), every case passes the same, and the cube's web code is 7,515 B over the pin's record.
+      **Laid over GFX-27 (`887f7e6`), it passes on the pin again:** 2,170 cases natively, 2,217 in Firefox and 2,257 in
+      Chrome for Testing, debug and release.
+    - **GFX-27's own debug page ran past its 256 KiB stack in Firefox,** by 928 bytes, reading a glTF file's textures,
+      and failed so on CI's macOS job. The tests' cases that need no GPU ran inside the constructor of `Check`, whose
+      debug frame is 107 KB, a place for each run it holds. `f73510b` runs them first, in a function of their own; the
+      library is as it was.
+    - The cube's web code is 250,756 B, 707 B less. In kyoten, whose games held instancing and GFX-27 already
+      (`bfd40a6`), and the Mac's sounds after them (`d3f1490`), the hello cube's is 454,295 B, 1,222 less, and fps's
+      1,366,806 B, 2,229 less. kyoten took it with GFX-28 (`68a266f`), whose curve gives some of that back.
 - **2026-12-30, the owner: textures, step 14's four questions** (KYR-10; the 112th session). Of question 61 they asked
   first "is option A the production answer? what do others do?", and chose it on the answer below; of 62, 63 and 64 each
   option (A), as recommended.

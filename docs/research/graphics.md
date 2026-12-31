@@ -687,3 +687,22 @@ frame, those calls outside the CPU column; and `node`, `one` as an `InstancedMes
   at every render, the single matrix would take 1.95 ms, which is why the mesh keeps whether it has.
 - **An ended group's place is used again:** 1,200 frames that each moved 2,000 instances to another group end at 195 MB
   and 2.06 ms a render; with the reuse taken out, 728 MB and 6.26 ms (`.scratch/growth/` on the Linux box).
+
+**Measured again 2026-12-30, each record kept as the GPU reads it** (rendering.md § Decided, 2026-12-30). `7f88862`
+against `f73510b`, one run of each after the other on the same machine at a load of 3, the same view, driver and
+compiler, the least of 40 frames. *Placing* is the calls that move them, before the render:
+
+| Scene | Instances, all in view | CPU ms, before | after | Placing ms, before | after | Done ms, before | after |
+|---|---|---|---|---|---|---|---|
+| `moving` | 10,000 | 1.98 | 0.41 | 0.29 | 0.30 | 2.14 | 0.55 |
+| `node` | 10,000 | 2.31 | 0.75 | 0 | 0 | 2.46 | 0.89 |
+| `moving` | 100,000 | 20.60 | 3.08 | 3.09 | 3.15 | 21.65 | 3.95 |
+| `node` | 100,000 | 28.17 | 6.51 | 0 | 0 | 30.73 | 7.31 |
+
+- **What moves is no longer mostly packing:** 100,000 moved one at a time take 6.23 ms with their placing, where they
+  took 23.69, and an `InstancedMesh` whose node moves 6.51, where it took 28.17.
+- **What stands still costs what it did,** within 0.07 ms in `one`, `mix` and `dense` at both counts.
+- **Where nothing merges, a little is lost:** `apart`, all 10,000 in view, took 16.21 ms where it took 15.38, the least
+  of six runs of each in turn, and 18.20 where 17.77 with the machine busier, the least of eight or nine. The change
+  timed alone (`f65a2b2`) took 18.31 there, and GFX-27 alone (`887f7e6`) 17.85, so it is this change's. It was not
+  traced. With a sixth or none in view the two are within the runs' own spread.

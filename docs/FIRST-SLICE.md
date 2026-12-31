@@ -8987,42 +8987,93 @@ commit:
     `.scratch/growth/` the probes, and `.scratch/kg-tools/results/2026-12-29/` each mutation's result.
   - **The box:** every checkout is pushed and level with its origin, the tool is rebuilt, `../kg-mut` to `../kg-mut5`
     and `../kg-size` are at `265a3ac`, installed and clean, and `.scratch/kama-dev-src` is built at `f32c4511`.
+- **Its session of 2026-12-30: a scene keeps each instance's record as the GPU reads it, and kyoten builds on it.** The
+  owner approved the plan and chose between two shapes, both built and timed first ("if B is the better and faster
+  option I say yes on your rec"; rendering.md § Decided, 2026-12-30).
+  - **Built** (kama-graphics `334758c`): 100,000 instances all moving cost 6.11 ms of CPU a frame natively where they
+    cost 23.81, 6.56 where 33.47 in Chrome for Testing and 12.64 where 40.56 in Firefox, placing them included. What
+    they are kept in is 205 bytes each where it was 369.
+  - **What the last session's notes had wrong:** that kama had no way to hand an array of records over as bytes. It has,
+    on the pin: `@generate(BytesViewable)` and `bytes()`. It lacks it on std::math's own types alone, filed as KY-108.
+  - **Mutations:** 33, each caught. Two of the first 31 were not, both in code older than this session: `f077dff` has
+    their cases, and one more.
+  - **Checked:** the whole gate on the pin: 2,145 cases natively, 2,192 in Firefox and 2,232 in Chrome for Testing,
+    debug and release, every golden held. On kama's newest, 0.9.1402, the same but for the cube's web code, 7,515 B over
+    a record written for the pin, 7,589 B before this session. The Windows box's GFX-27 (`887f7e6`) was laid under it
+    after, and the whole gate passes there on the pin: 2,170 cases natively, 2,217 in Firefox and 2,257 in Chrome for
+    Testing, debug and release. Not run on either Mac or on the Windows box: the Mac's gate of the same day was at
+    `265a3ac`.
+  - **A fault found on the way, in the tests:** GFX-27's debug page ran past its 256 KiB stack in Firefox by 928 bytes,
+    the cases that need no GPU running inside the constructor of `Check`. `f73510b` runs them before it.
+  - **The other 92** are as held, line for line: 139 SAME and 53 DEPARTS.
+  - **kyoten on it,** tried with `.siblings` at `f73510b`. The Windows box had brought automatic instancing in the same day
+    (`2421e7c`) and built textures on it (`bfd40a6`), so all of it was run again on theirs, natively in debug: the
+    engine's 2,335 cases, Jolt's adapter's 80, and the tool's 36 fixtures' 1,122, the hello cube and fps among them,
+    none failed. Neither game changed.
+  - **Then on the Mac's of the same day** (`d3f1490`: cones, far sounds, and the air's highs), rebased and run again
+    natively in debug: the engine's 2,348 cases, and the tool's 36 fixtures' 1,127, none failed.
+  - **And on the Windows box's test cases and the Mac's sounds after them** (`2a8878b`): the engine's 2,360 cases and the
+    tool's 36 fixtures' 1,129, none failed. The hello cube's web code was 454,295 B, 1,222 less than its record, and fps's
+    1,366,806 B, 2,229 less.
+  - **`.siblings` reached it by the Windows box's `68a266f`,** pushed while this waited for CI: it names `d821986`, which
+    holds `f73510b` and Neutral, and both games' records were measured there on it.
+  - **A small loss, not traced:** 10,000 instances that share nothing, all in view, take 2 to 5 % more CPU than before
+    (research/graphics.md § 12, measured again). Every other still scene is as it was.
+  - **The next rung is read for,** with no code: every browser takes an indirect draw that names its first instance,
+    and four questions wait for the owner (rendering.md § Decided, 2026-12-29, the track, "Checked" and after).
+  - **CI:**
+    - **kama-graphics' run on `f73510b`,** 52865400528, is green on Linux and Windows, its macOS job given no runner.
+      The one on `d821986`, 52924009278, which holds this session's work, is green on all three, so it has run on a Mac.
+    - **kyoten's run on `bfd40a6`,** 52857692572, the Windows box's textures, was ended by the Mac's push of
+      `d3f1490`, seven of its ten jobs green: Linux's three, Windows' parts 2 to 4 and macOS's part 2. This session's
+      commit waited for the Mac's own, 52883174458, then for the Windows box's, 52912922342, which the Mac's next push
+      ended, and then for that push's, 52927848380, which the Windows box's ended. What was left of it is docs alone.
+    - **kama-graphics' run on `887f7e6`,** 52839885980, is red on all three for the cube's size in FEATURES, which
+      `334758c` writes, and on macOS for Firefox's debug stack, which `f73510b` fixes.
+    - **kama-audio's run on `9cc960e`,** 52828691533, is red on all three, and is the Mac's to answer. On all three,
+      `examples/loop`'s web code is over its record, 274 B without WAV and 111 B isolated. On Linux, `examples/sfx`
+      takes 0.28 % more instructions than its record. On macOS, `examples/bench`'s check fails in Chrome for Testing on
+      both routes, a sound heard less louder than was due, and Firefox's debug runs of the web device, its gesture
+      cases and the page route were each stopped at their time limit (status 142, `tools/test.sh`'s own).
+  - **kama's newest,** 0.9.1420 (`f7915223`): kama-graphics, its tests and its three examples check OK on it, and so do
+    kama-gpu and its tests. Since 0.9.1405 a name used without its import is refused, which `textures.kama` did, so
+    `b17a7a4` adds the import, in the tests alone. `.siblings` stays at `f73510b`. The engine was not checked on it.
+  - **The box:** `../kg-mut` to `../kg-mut5` and `../kg-size` are at `b17a7a4` and clean, the tool is rebuilt, and
+    `.scratch/kama-dev-src` is built at `f7915223`. `.scratch/kg-tools/README.md` says what each new script does.
+    `kama check` on the engine or a game takes minutes here (KY-100), so one that looks stuck most likely is not.
 - **Next here,** each the owner's first where it is a decision:
-  1. **start here: a record packed whole** (the owner, 2026-12-30; rendering.md § Decided). A flat scene packs each
-     changed record of 192 bytes a byte at a time, three fifths of a frame in which everything moves, and culling on the
-     GPU does not remove it. The code is `putWord`, `putFloat`, `putMatrix` and `putRecord` in kama-graphics'
-     `src/scene.kama`, called for each changed slot into `one`, which is then copied into `packed`.
-     - **Its first question, how the bytes are written:** a record as a typed value laid out as the shader's `Object`,
-       kept in an array and sent as it lies, or its words written into `packed` in place. The first is the production
-       shape, and kama has no way to it today that was found: a view's constructor is private to std (`view.kama`), so
-       no `ConstView<uint8>` can be made over another type's array, and `@kama/gpu`'s `writeBuffer` takes nothing else.
-       Ways past that, none tried: a copy through a C function, as `src/tangents.kama` hands its arrays to one; a
-       `writeBuffer` in `@kama/gpu` that takes a typed view; or a gap filed with kama. Each is timed before one is
-       chosen.
-     - **Held by** a case that compares a record's 192 bytes with today's packer's, for a mirrored, a coloured and a far
-       cell's instance, and by every frame the suite compares; and measured by `examples/instances`, `moving` 20.53 ms
-       and `node` 28.61 ms a frame at 100,000 on the 4090, natively, and on the page too;
-  2. **then the order as decided** (rendering.md § Decided, 2026-12-28, the order, and 2026-12-29, the track):
-     `@kama/gpu`'s GPU-6, timestamps, and GPU-7, indirect draws and render bundles; GPU time per pass; and the track's
-     second rung, culling in compute writing the list the draws read now. Its first check is whether an indirect draw
-     may name a first instance in every browser, `indirect-first-instance`;
-  3. **the second test, measured again** once GPU time per pass is built, on meshes of thousands of vertices;
-  4. **the members glTF does not define,** named by default, a Warning, once kama's reader can hand back each key it
+  1. **start here: GPU-6 and GPU-7 in `@kama/gpu`,** timestamps, then indirect draws and render bundles, the order as
+     decided (rendering.md § Decided, 2026-12-28, the order, and 2026-12-29, the track). Then GPU time per pass in
+     `@kama/graphics`, and the track's second rung, culling in compute writing the list the draws read now. What the
+     backends and the peers do is read and recorded there, with the four questions. The first, how a program reads a
+     pass's GPU time, comes with GPU time per pass:
+     - **first the claim,** pushed before the work, as kama-gpu's ROADMAP asks, then GPU-6: a query set, a pass's
+       `timestampWrites` and the resolve into a buffer, test-first, on both legs. None of COVERAGE's 18 rows for them is
+       built, and the bindings hold the query set's calls and types already (`src/native/webgpu.gen.kama`);
+     - **its rows name `WriteTimestamp` inside a pass,** which is each backend's own and not in the specification;
+       `timestampWrites` at a pass's two ends is what a browser has. Both pinned browsers offer `timestamp-query` here;
+     - **what it is built against:** `.scratch/peers/indirect-2026-12-30/` holds the specification and each source read,
+       `COMMITS` naming them;
+     - **kama-graphics on it stays local until the owner publishes** `@kama/gpu` from the Mac, since its CI takes the
+       package from the registry: a `kama.local.json` stands in here. One release for both rows is one publish;
+  2. **the second test, measured again** once GPU time per pass is built, on meshes of thousands of vertices;
+  3. **the members glTF does not define,** named by default, a Warning, once kama's reader can hand back each key it
      skipped (the owner, 2026-12-17; KAMA_GAPS KY-90, kama's KR-595), and nothing until then: kama's `dev` at
-     `f32c4511` (0.9.1402) has neither KR-595 nor KR-532's step 2, and the pin stays 0.9.1232. Since 0.9.1377 it writes
+     `f7915223` (0.9.1420) has neither KR-595 nor KR-532's step 2, and the pin stays 0.9.1232. Since 0.9.1377 it writes
      a generic's body only once something reaches it (KR-767, KY-100), to be measured at the next bump;
-  5. **on the Mac beside the next publish, Safari's run** of kama-image's `imagetests --page`: Safari has no headless
+  4. **on the Mac beside the next publish, Safari's run** of kama-image's `imagetests --page`: Safari has no headless
      mode, and Apple's own library decodes a JPEG there, so a sound file's pixels may differ by a little, which is then
      a question for the owner;
-  6. **the other 92, once kama-graphics' `src/` moves past `265a3ac`,** `node .scratch/kg-tools/corpus/run92.mjs`
-     once `kg-probe` is rebuilt on the tree, its tally held to 139 SAME and 53 DEPARTS or each change answered;
-  7. **kyoten's CI,** the Windows box's, read as the work goes. No push lands while a run it would cancel is in
+  5. **the other 92, due since kama-graphics' `src/` moved past `f73510b`** with GFX-28 (`d821986`),
+     `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the tree, its tally held to 139 SAME and 53
+     DEPARTS or each change answered;
+  6. **kyoten's CI,** the Windows box's, read as the work goes. No push lands while a run it would cancel is in
      progress; docs alone start none and cancel none. A leg red for want of anisotropy goes to the owner before its case
      is skipped by name with a guard. One red on a threshold alone is fixed by a push, each far row's spread read from
      its annotation.
 
-  **A kyoten gate run here** checks each package out at `.siblings`' commit first, detached, as CI does: kama-graphics
-  at `1bebd88`. kama-graphics' own work stays on its `main`.
+  **A kyoten gate run here** checks each package out at `.siblings`' commit first, detached, as CI does. kama-graphics'
+  own work stays on its `main`.
 
   Then the texture path's rest, on PNG (rendering.md § Decided, 2026-12-22, the texture path's first four questions,
   "Settled with them"). Each glTF map is drawn as r187's `assignTexture` assigns it, the normal map the last. A map's
