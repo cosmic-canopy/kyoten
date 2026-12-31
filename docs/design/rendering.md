@@ -8749,8 +8749,25 @@ the chat that day.
     (`bevy_render/src/view/mod.rs:911-927`). Unity's GPU Resident Drawer is a setting a project turns on, an object
     leaving it by a component, and its occlusion culling a second one: "If occlusion culling doesn't have a big effect
     on your scene, rendering time might increase" (Manual, Enable GPU occlusion culling in URP).
-  - **The questions these bring,** the last answered since:
-    1. how a program reads a pass's GPU time, being known only some frames later;
+  - **Read for what is counted once the GPU culls** (2026-12-31; the sources and their commits are in
+    `.scratch/peers/counts-2026-12-31/` on the Linux box). Each that says what the GPU left out says it apart from what
+    the CPU counted:
+    - *Unity* (its Graphics repository at `09e812d`) keeps both for each view, `visibleInstancesOnCPU` beside
+      `visibleInstancesOnGPU` and `visiblePrimitivesOnCPU` beside `visiblePrimitivesOnGPU`, the GPU's counted by its
+      culling shader and read back later (`GPUResidentDrawerDebug.cs:523-533`, `AsyncGPUReadback.Request` at
+      `InstanceCuller.cs:1956`). They are its debugger's and its profiler's, and no program's to read.
+    - *Godot* `b729a56` leaves such a draw out of its count: "This does not include primitives rendered via indirect draw
+      calls" (`render_forward_clustered.cpp:1146`).
+    - *three.js r187* counts what the CPU knows, `instanceCount * ( count / 3 )`, whatever an indirect draw's buffer
+      holds (`Info.js`, `update`). *PlayCanvas* `c76b6ff` counts triangles in a debug build alone, by what its draw
+      commands say.
+    - *Bevy* asks the GPU for its pipeline statistics, `clipper_primitives_out` among them, read back with its times, and
+      "On other platforms (Metal, WebGPU, WebGL2) only CPU time will be recorded" (`bevy_render/src/diagnostic/mod.rs`).
+      WebGPU's queries are `occlusion` and `timestamp` alone (`spec/index.bs:14856` at gpuweb `375fd01`), so on the web the
+      culling shader has to count.
+  - **The questions these bring,** the first and the last answered since:
+    1. how a program reads a pass's GPU time, being known only some frames later. *Answered* (2026-12-31, below): the
+       newest frame the GPU has finished, by its render's number;
     2. what `info()`'s `culled` and `triangles` say once only the GPU knows them;
     3. whether a scene is culled on the GPU always or past a size, which is measured first: 100,000 instances cost the
        CPU 0.9 ms a view;
@@ -9036,3 +9053,28 @@ the chat that day.
       instance's flag and the clock's period, whether or not the device has the feature
       (`wgpu-core/src/timestamp_normalization/mod.rs`, `TimestampNormalizer::new`). A device without them says so once, as
       it is turned on, and draws every frame as before.
+  - **Built** (kama-graphics `789147f`, 2026-12-31, on `@kama/gpu` 0.1.2): `trackTimestampMut()`, `supportsTimestamp()` and
+    `gpuTimes()`, a `GpuTimes` of `render()`, `nanos()` and `passes()`; and `info()` gains `render`. The passes are the
+    records' scatter; a view's depth prepass, shaded pass, tone-mapped resolve and output pass; the window's fill; and a
+    window read's pass onto it. `clear(target:)` is no render and is not timed.
+    - **What reading the sources changed.** A set of queries is used again each frame, and WebGPU's `resolveQuerySet`
+      hands back "the value of querySet at queryIndex", so a pass that writes no time hands back the frame before's, not
+      the 0 Babylon saw in a fresh set, and would stretch the total over both frames. So a pass is out of the total
+      where either time is 0, where both are what its queries held after the frame before, or where either has every bit
+      set, Metal's `MTLCounterErrorValue`, "a sentinel value for an entry in a counter sample buffer that indicates the
+      entry's data is invalid" (Apple's Metal reference). WebGPU asks for as much: "Applications must handle arbitrary
+      timestamp results" (its § Timestamp Query). No GPU here leaves a pass out, so the case drives the timer alone and
+      never begins a pass it was told of.
+    - **Queries come in sets of 64,** 32 passes, one more made when a frame first needs it, so there is no most a frame
+      may have, and none is made again. Natively making a set writes each of its queries once, about 100 ms for the
+      4,096 WebGPU allows. Each frame on its way has a read-back buffer of its own, used again, counted in `memory()`.
+    - **Turned off, the timer is let go whole,** its sets, its buffers and the frames on their way with it.
+    - **On the web a player's Chrome rounds each time to 100 microseconds;** the pinned runs do not. Chromium turns the
+      rounding on at its safe level alone (`webgpu_decoder_impl.cc:1558` at 157.0.8103.50), and `--enable-unsafe-webgpu`,
+      which those runs pass, is not that level. Firefox 160 gave times finer than that too.
+    - **Its web code is 4,032 B of the cube's 255,227,** 800 of them `@kama/gpu` 0.1.2's own, so 3,232 for the times. It is
+      in every program that draws, as a program turns it on as it runs.
+    - **Held by** 58 cases, 3 of them in the window, and 87 mutations, 6 of them run in a browser, each caught, two once a
+      case was sharpened. One case had three frames on their way at once, and on a fast GPU had one, since a renderer
+      reads what has come as it renders, so it now drives the timer alone; and nothing tried a render with no pass to
+      time, then off.

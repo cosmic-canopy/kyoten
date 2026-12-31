@@ -9100,19 +9100,35 @@ commit:
   - **Not seen here:** the nanosecond flag, since both adapters here already count nanoseconds; and a bundle refused by a
     pass held read-only on Direct3D 12. CI's Windows leg runs both cases, in kama-gpu's run 53001881419 on `0f9aa1c`.
   - **The box:** `.scratch/gpu67/` has the probes, the mutations and a README; `../kama-gpu-67` and its copies are gone.
+- **Its session of 2026-12-31: GPU time per pass in `@kama/graphics`,** GFX-2's third part, its fourth piece. The owner
+  approved the plan and gave two answers (rendering.md § Decided, 2026-12-31): a program reads the newest frame the GPU
+  has finished, by its render's number, and that frame's passes each in order.
+  - **Built,** test-first (kama-graphics `789147f`, local, on `@kama/gpu` 0.1.2): `trackTimestampMut()`, `gpuTimes()`,
+    `supportsTimestamp()` and `info().render`; and `examples/instances` prints what the GPU took, on a page too.
+  - **Mutations:** 87, 6 of them in a browser, each caught, two once a case was sharpened.
+  - **The other 92** are as held, line for line: 139 SAME and 53 DEPARTS.
+  - **kyoten on it:** the engine, its tests, `physics_jolt`, the hello cube, fps and vr check OK. Their tests were not run
+    on it, and `.siblings` does not move until it is published.
+  - **Checked:** the whole gate on the pin: 2,226 cases natively, 2,274 in Firefox and 2,315 in Chrome for Testing, debug
+    and release, none failed, every golden held. On kama's newest, 0.9.1420 (`f7915223`), the same but for the cube's web
+    code, 9,546 B over a record written for the pin. 9,409 B of that is kama's own, measured on `d821986`, where it was
+    7,515 B at 0.9.1402, so it is to be looked into before the next bump. Not run on either Mac or on the Windows box.
+  - **CI:** kama-gpu's run 53001881419 on `0f9aa1c` is green on all three machines, so 0.1.2 is ready to publish.
+  - **Not timed yet:** another session built on this machine all day, so no time was recorded.
+    `.scratch/instbench/gpu-times/run.sh` takes them, each only while the machine is quiet (`quiet.sh` beside it):
+    `examples/instances` timed and untimed by turns, its page in both pinned browsers, and what the second culling test
+    would save the GPU (`.scratch/cullprobe2/`), which rendering.md's entry of 2026-12-28 asks for. They go in
+    research/graphics.md § 12, the load beside them.
 - **Next here,** each the owner's first where it is a decision:
-  1. **start here: GPU time per pass in `@kama/graphics`,** on `@kama/gpu`'s query sets, then the track's second rung,
-     culling in compute writing the list the draws read now (rendering.md § Decided, 2026-12-29, the track, and
-     2026-12-30, what a renderer built on `@kama/gpu` 0.1.2 must know). What the peers do is read and recorded there:
-     - **its first question is the owner's:** how a program reads a pass's GPU time, known only some frames later. The
-       peers' four ways are three.js's promise, Unity's fixed delay of four frames, Bevy's store of named diagnostics and
-       Godot's last frame's;
-     - **`@kama/gpu` 0.1.2 is the owner's to publish** from the Mac, once its run 53001881419 is green on Windows. Until
-       then kama-graphics' `main` cannot use it, as its CI takes the package from the registry, so work on it stays local;
-     - **`../kama-gpu` stands in for it here,** by a `kama.local.json` beside each manifest of the kama-graphics tree at
-       work, then `kama pkg install`. No range changes to build on it; what kama-graphics ships asks for `^0.1.2`;
-     - **`.siblings` names kama-gpu `531e093` still,** and moves with the first kama-graphics that uses the new one;
-  2. **the second test, measured again** once GPU time per pass is built, on meshes of thousands of vertices;
+  1. **start here: publish, then push.** `@kama/gpu` 0.1.2 is the owner's to publish from the Mac. Then, here: delete each
+     `kama.local.json` in the kama-graphics tree, `kama pkg install` each of its five manifests, commit the locks, which
+     name no `@kama/gpu` until then, and push at the owner's word. Its CI takes the package from the registry, so a push
+     before that is red. `.siblings` then moves both packages at once, with the engine's and the tool's tests run on it;
+  2. **then the track's second rung, culling in compute,** writing the list the draws read now (rendering.md § Decided,
+     2026-12-29, the track, and 2026-12-30, what a renderer built on `@kama/gpu` 0.1.2 must know). Two questions are the
+     owner's first, both read for at source in the track's entry:
+     - what `info()`'s `culled` and `triangles` say once only the GPU knows them;
+     - when a scene is culled on the GPU: always where the device can, or past a size;
   3. **the members glTF does not define,** named by default, a Warning, once kama's reader can hand back each key it
      skipped (the owner, 2026-12-17; KAMA_GAPS KY-90, kama's KR-595), and nothing until then: kama's `dev` at
      `f7915223` (0.9.1420) has neither KR-595 nor KR-532's step 2, and the pin stays 0.9.1232. Since 0.9.1377 it writes
@@ -9120,7 +9136,7 @@ commit:
   4. **on the Mac beside the next publish, Safari's run** of kama-image's `imagetests --page`: Safari has no headless
      mode, and Apple's own library decodes a JPEG there, so a sound file's pixels may differ by a little, which is then
      a question for the owner;
-  5. **the other 92, due since kama-graphics' `src/` moved past `f73510b`** with GFX-28 (`d821986`),
+  5. **the other 92, held at `789147f`** and due once kama-graphics' `src/` moves past it,
      `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the tree, its tally held to 139 SAME and 53
      DEPARTS or each change answered;
   6. **kyoten's CI,** the Windows box's, read as the work goes. No push lands while a run it would cancel is in
