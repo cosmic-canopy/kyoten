@@ -1,11 +1,12 @@
-// The sounding fixture: a game that sounds (audio.md § Decided, 2026-12-28). Its records describe eight sounds and two
+// The sounding fixture: a game that sounds (audio.md § Decided, 2026-12-28). Its records describe nine sounds and two
 // buses, its components name a sound by its name, and its processors ask for them through `ref PlaySound`: on an entity,
 // at a place and with none, in Update, in Constraints, twice a step, as Output draws, and with no entity of their own.
 // `kyoten generate` checks each name and lists each sound's files, `kyoten build` carries the codec they need, and the
 // fixture's own main steps the world and plays each frame on an output driven by hand, so what is heard is held to the
 // level worked out by hand: each file holds one steady level, `short` and `long` at 0.5 and `low` at 0.25 of full scale. A
 // sound within two metres of who hears it is heard in both ears, a metre off at 45 degrees, 0.38 of it in the far ear and
-// 0.92 in the near one (audio.md § Decided, 2026-12-30), unless its record says not.
+// 0.92 in the near one (audio.md § Decided, 2026-12-30), unless its record says not. One whose record gives it a cone is
+// whole from ahead of what it is on and quieter from behind; and each says how much the air takes of its highs far off.
 // Then the build is run on records changed since, which its loader refuses in the build's own words (`misheard`, in
 // refusal_tests.kama).
 //
@@ -197,6 +198,11 @@ unsafe fn void soundingTests(ref Tally t, ref Setup s) {
     t.verdict(name: "sounding: past its file's end, from player 1's `Listener` once there is one, over any camera, the first made of two, the way it faces",
               why: framed(ran: ran, at: "14+0", a: "whirr kept on 14, 0:31,0,0 at 0 m/s; from 0:31,0,2; ", b: "heard 0|125"));
     t.verdict(name: "sounding: and until it is off", why: framed(ran: ran, at: "15+0", a: "from 0:31,0,2; ", b: "heard 0|0"));
+    // The yell is turned half round, to face the wearer 2 m along +Z; what is not turned faces along -Z, away from it.
+    t.verdict(name: "sounding: a sound with a cone faces the way its entity is turned", why: framed(ran: ran, at: "16+0", a: "siren asked in 16 on 21; ", b: "heard 0|250"));
+    t.verdict(name: "sounding: and is quieter behind it", why: framed(ran: ran, at: "17+0", a: "siren asked in 17 on 22; ", b: "heard 0|100"));
+    t.verdict(name: "sounding: the air takes a far sound's highs as real air does by the engine's content, and none of one whose record says so",
+              why: ran.says(what: "sounding: the air takes 1 of bell") && ran.says(what: "sounding: the air takes 0 of whirr") ? "" : ran.said());
     t.verdict(name: "sounding: and nothing asked for goes unplayed with a notice", why: ran.code() != 0 || ran.says(what: "said: ") ? "exit or notice: " + ran.said() : "");
 
     // The game's generated `run`, which opens no output under `--no-window`.
@@ -275,9 +281,18 @@ unsafe fn void soundingTests(ref Tally t, ref Setup s) {
 
     // Records changed since the build.
     string records = "sounding.records.json";
+    string recordsAt = s.fixture(at: "sounding/content/" + records);
+    string recordsWere = read(path: recordsAt);
+    write(path: recordsAt, text: recordsWere.replace(old: "{ \"app\": { ", with: "{ \"app\": { \"airAbsorption\": 0.5, "));
+    Ran thinner = s.play(game: "sounding", name: "debug", options: none());
+    write(path: recordsAt, text: recordsWere);
+    t.verdict(name: "sounding: and by as much as the game's own app record says, but for that one",
+              why: thinner.says(what: "sounding: the air takes 0.5 of bell") && thinner.says(what: "sounding: the air takes 0 of whirr") ? "" : thinner.said());
+    refusedAtLoad(t: t, s: s, name: "sounding: less than none is refused at load, naming the file", file: records, old: "{ \"app\": { ",
+                  new_: "{ \"app\": { \"airAbsorption\": -1, ", want: "`app.airAbsorption` is -1: it is 0 for none of a far sound's highs lost to the air, 1 for ");
     refusedAtLoad(t: t, s: s, name: "sounding: a prefab's misspelt sound is refused at load in the build's words", file: records,
                   old: "\"Rings\": { \"sound\": \"gong\"", new_: "\"Rings\": { \"sound\": \"gnog\"",
-                  want: "prefab `gong`, `Rings`: `sound` names `gnog`, which is no sound of the game's: its sounds are `bell`, `click`, `gong`, `hum`, `tick`, `toll`, `unheard` and `whirr`");
+                  want: "prefab `gong`, `Rings`: `sound` names `gnog`, which is no sound of the game's: its sounds are `bell`, `click`, `gong`, `hum`, `siren`, `tick`, `toll`, `unheard` and `whirr`");
     refusedAtLoad(t: t, s: s, name: "sounding: a component's read whole too, under its key", file: records,
                   old: "\"tone\": \"bell\"", new_: "\"tone\": \"bel\"", want: "prefab `chime`, `Chimes`: `tone` names `bel`, which is no sound of the game's: ");
     refusedAtLoad(t: t, s: s, name: "sounding: a placement's too", file: "scenes/yard/zone.0.0.records.json",

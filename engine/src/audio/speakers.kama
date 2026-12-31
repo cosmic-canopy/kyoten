@@ -12,7 +12,9 @@
 //   float32's precision. The anchor moves to the listener's zone in a frame that asks for no sound: the listener and
 //   every emitter then glide by the same amount over the same 10 ms, so nothing playing is heard to move, where a sound
 //   that began in that frame would start out of place. Past `FAR` zones it moves whatever is asked.
-// - **An entity that leaves the world leaves its sound playing** where it last was.
+// - **A sound faces the way its entity does, along its -Z,** as a camera and a listener look, or the way the place it was
+//   asked for at is turned: heard only by a sound whose record gives it a cone.
+// - **An entity that leaves the world leaves its sound playing** where it last was, facing as it did.
 // - **A source's sound is kept to what the frame lists:** begun with the first frame that lists it and can, moved with each,
 //   and stopped, fading, with the first that does not or that lists another sound for it. One the sound's own limits refuse
 //   is tried again each frame; one they ended, or that played to its end, is not begun again until its source has been off.
@@ -123,7 +125,7 @@ type resource Playing {
     public fn void goTo(SoundPlace at) { this.last = at; }
 
     // Its emitter moved to `at`, measured from the anchor.
-    public fn void moveTo(F32Vec3 at) { putAt(emitter: this.emitter, at: at, velocity: this.last.velocity); }
+    public fn void moveTo(F32Vec3 at) { putAt(emitter: this.emitter, at: at, there: this.last); }
 }
 
 // A source as it is heard: its sound, that sound's voice once it has begun and until it ends, and the frame that last
@@ -139,10 +141,13 @@ type resource Sourced {
     public ctor of(SoundId sound) { this.sound = sound; }
 }
 
-// `emitter` at `at`, moving at `velocity`. A place that is no number is refused, and the emitter left where it was.
-fn void putAt(ref Emitter emitter, F32Vec3 at, F32Vec3 velocity) {
+// `emitter` at `at`, turned and moving as `there` is: facing along the way its -Z lands, whatever its scale. A place that is
+// no number is refused, and the emitter left where it was.
+fn void putAt(ref Emitter emitter, F32Vec3 at, SoundPlace there) {
+    F32Vec3 back = there.place.part().cols[2];
     Result<Unit, AudioError> moved = emitter.setPosition(x: at.x, y: at.y, z: at.z);
-    Result<Unit, AudioError> sped = emitter.setVelocity(x: velocity.x, y: velocity.y, z: velocity.z);
+    Result<Unit, AudioError> turned = emitter.setOrientation(x: 0.0 - back.x, y: 0.0 - back.y, z: 0.0 - back.z);
+    Result<Unit, AudioError> sped = emitter.setVelocity(x: there.velocity.x, y: there.velocity.y, z: there.velocity.z);
 }
 
 // Whether two zones are more than `FAR` apart along an axis.
@@ -522,7 +527,7 @@ type resource Speakers {
         Result<Emitter, AudioError> made = Emitter.make(mixer: this.mixer, options: EmitterOptions.make());
         Emitter emitter = match (give made) { case Ok(value: e): give e; case Err(error: e): { return Optional::None; } };
         F32Vec3 there = this.fromAnchor(zone: at.place.zone(), position: at.place.position(), metres: metres);
-        putAt(emitter: emitter, at: there, velocity: at.velocity);
+        putAt(emitter: emitter, at: there, there: at);
         Result<Voice, AudioError> played = match (this.kept[index].made) {
             case Some(value: x): this.mixer.playAt(sound: x, emitter: emitter);
             case None: Result::Err(error: AudioError::NotFound);

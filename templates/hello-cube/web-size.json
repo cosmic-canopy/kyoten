@@ -585,6 +585,15 @@
       "js": 22336,
       "code": 455081,
       "why": "textures, the first slice's step 14 (docs/design/rendering.md § Decided, 2026-12-30), 8,590 B, though this game paints nothing: a Material's six textures and how they are laid, read from records, and the drawing of a material painted with them. No decoder is in it: what decodes is handed over by the generated code of a game that names a texture or reads models. 408 B of it is @kama/graphics' GFX-27, by its cube; the rest is not split by function."
+    },
+    {
+      "date": "2026-12-30",
+      "kama": "0.9.1232+g94f35abb",
+      "emcc": "7.0.4",
+      "wasm": 433121,
+      "js": 22299,
+      "code": 455420,
+      "why": "how much of its highs a far sound loses to the air is a game's to say in its app record (docs/design/audio.md § Decided, 2026-12-30), 339 B: the field read, laid over the engine's own, and refused below 0. This game plays no sound, and its page carries no audio code."
     }
   ]
 }

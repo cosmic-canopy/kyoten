@@ -10,6 +10,8 @@
 //   parent. A sound or a bus may name it, which is what naming none means.
 // - **A sound of a game's records is placed** unless its record says `"placed": false`, where the package's own record is
 //   not: most of a world's sounds are heard from where they happen, and one asked for with no place is heard as it is.
+// - **A far sound loses its highs as the air takes them,** as much as the game's `app.airAbsorption` says, unless its own
+//   record does (`setAirAbsorption`): the engine's content says 1, as much as real air, where the package's own record says 0.
 // - **What is wrong between the records is told as data,** `problems`, each with the record and the key it is in, since this
 //   module reads no content: the loader and the `kyoten` tool each refuse it on the file that wrote the key, in the same
 //   words. So a bus that is not there is refused at build, where a mixer would only find it as the sound is made.
@@ -83,9 +85,13 @@ type resource GameSounds {
     DynamicArray<NamedBus> busList = DynamicArray.empty();
     // The path of each sound file, by its slot in the stack's asset table.
     SortedMap<uint32, string> paths = SortedMap.empty();
+    float64 airTakes = 0;
 
     public ctor make() { }
 
+    // How much of what the air takes of a far sound's highs each sound laid from here on loses, unless its record says how
+    // much (audio.md § Decided, 2026-12-30): 1 as much as real air, 0 none, which it is until this is called.
+    public fn void setAirAbsorption(float64 airAbsorption) { this.airTakes = airAbsorption; }
     // The next `SoundId`'s sound.
     public fn void addSound(string name, SoundRecord record) {
         this.soundList.add(item: NamedSound.of(name: give name, record: give record));
@@ -101,6 +107,7 @@ type resource GameSounds {
         if (n == 0 || this.soundList[n - 1].name() != name) {
             SoundOptions placed = SoundOptions.make();
             placed.placed = true;
+            placed.airAbsorption = this.airTakes;
             this.addSound(name: copy name, record: SoundRecord.of(options: placed, bus: ""));
             n = n + 1;
         }

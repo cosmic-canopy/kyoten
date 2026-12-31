@@ -729,3 +729,21 @@ stay kyoten's.
   - **What a game writes:** nothing, for real air. Its `app` record says how strong air is for all its sounds, 0 for none,
     and a sound's own record says it for that sound.
   - **Heard before it is settled:** the owner tries the bench once this is on it, so the strength may move.
+  - **Built in kyoten the same day.** The field is `app.airAbsorption`, 1 in the engine's own content, laid over by a game's
+    as `assetRetry` is, and refused below 0 or past any number, naming the file. `GameSounds` gives it to each sound it lays,
+    so a sound's own `airAbsorption` stands over it, 0 included.
+  - **What it does to a sound,** as built: a low-pass of two equal poles whose cutoff is where air takes 3 dB. A tone of
+    8 kHz loses 3.2 dB at 30 m, as in air, and 9.2 at 100 m, where air takes 10.5. The figures the owner was shown in the
+    plan (3.3 and 12.2) were an ideal filter's of another shape; that one, built, lost 19.7 dB of 16 kHz at 30 m where air
+    takes 10.9, so the package took this one, within 3.1 dB of air wherever air takes 12 dB or less.
+  - **What a wall does** (occlusion) is in the package too, a level and a cutoff a program sets on an emitter. kyoten sets
+    none yet: finding the wall is a ray cast against the physics world, which KYR-101 holds.
+- **2026-12-30, decided at the step, for the owner to object to: a sound faces the way its entity does, along its −Z**
+  (`@kama/audio`'s cones, its step 7d, decision 135).
+  - **The problem.** A guard facing away was as loud as one facing the listener. A cone fixes that, and it needs to know which
+    way a sound faces.
+  - **The rule.** −Z is forward for a camera and a `Listener` already, and glTF's cameras and lights look along it, so an
+    entity has one forward. glTF asks that a model's front face +Z, so one made to that is turned half round under its
+    entity to face the way it is heard. A sound asked for at a place faces the way that place is turned, its scale left out.
+  - **What a game writes:** on a sound's record, Web Audio's `coneInnerAngle` and `coneOuterAngle` (360, no cone) and
+    `coneOuterGain` (0). A sound with none is heard as it was.

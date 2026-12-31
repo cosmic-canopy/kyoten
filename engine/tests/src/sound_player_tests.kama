@@ -1,9 +1,9 @@
 // kyoten::audio (audio.md § Decided, 2026-12-28): its reader decodes a WAV into the frame's samples, and its player plays
 // what the frame says through the package's mixer, on an output the test drives by hand and listens to: at its record's
-// level through its buses, from where it happened or on what it follows, across zones, once its files are in; and with no
-// output it says so once and plays nothing.
+// level through its buses, from where it happened or on what it follows, facing as that does, across zones, its highs taken by
+// the air as far as the game's records say, once its files are in; and with no output it says so once and plays nothing.
 
-import { std::collections::DynamicArray, std::memory::Owned, std::math::F32Vec3, std::math::F32Quat, Tally,
+import { std::collections::DynamicArray, std::memory::Owned, std::math::F32Vec3, std::math::F32Quat, Tally, parsed,
          kyoten::frame::Handle, kyoten::frame::SoundId, kyoten::frame::PlaySound, kyoten::frame::SoundQueue,
          kyoten::frame::SoundFrame, kyoten::frame::SoundPlace, kyoten::frame::HeardSource, kyoten::frame::ListenerPlace,
          kyoten::frame::SoundSamples, kyoten::frame::WorldPlace, kyoten::frame::RelativePlace, kyoten::frame::ZoneCoord,
@@ -97,6 +97,10 @@ type resource Room {
     public fn void sourceOn(Handle entity, SoundId sound, float32 x) {
         this.sources.add(item: HeardSource.of(entity: entity, sound: sound,
                                               at: SoundPlace.still(place: spot(zone: 0, position: v(x: x, y: 0.0, z: 0.0)))));
+    }
+    // The same, turned `turned` about the vertical, to the left from above.
+    public fn void sourceTurned(Handle entity, SoundId sound, float32 x, float32 turned) {
+        this.sources.add(item: HeardSource.of(entity: entity, sound: sound, at: SoundPlace.still(place: turnedSpot(x: x, turned: turned, scale: F32Vec3.one()))));
     }
     public fn void noSources() { this.sources.clear(); }
 
@@ -276,6 +280,109 @@ fn void placeCases(ref Tally t) {
     e.run(samples: FRAME);
     isize n = e.placed();
     same(t: t, name: "MixerPlayer: a sound asked for on an entity that has left is not played", got: "${n}", want: "1");
+}
+
+// A metre to the right of zone 0's centre, turned `turned` about the vertical, to the left from above, and scaled.
+fn WorldPlace turnedSpot(float32 x, float32 turned, F32Vec3 scale) {
+    return WorldPlace.make(zone: ZoneCoord.origin(),
+                           own: RelativePlace.of(position: v(x: x, y: 0.0, z: 0.0),
+                                                 rotation: F32Quat.fromAxisAngle(axis: v(x: 0.0, y: 1.0, z: 0.0), rad: turned), scale: scale));
+}
+
+// One sound, `hum.wav`, heard whole within 30 degrees of the way it faces and at a quarter past 60, in, and one frame run.
+fn Room conedSound() {
+    SoundOptions o = SoundOptions.make();
+    o.placed = true;
+    o.nearSpread = 0;
+    o.heightSpread = 0;
+    o.coneInnerAngle = 60;
+    o.coneOuterAngle = 120;
+    o.coneOuterGain = 0.25;
+    SoundRecord record = SoundRecord.of(options: o, bus: "");
+    record.addVariation(name: "hum.wav", weight: 1.0);
+    GameSounds g = GameSounds.make();
+    g.addSound(name: "hum", record: give record);
+    g.addFile(slot: 3, path: "hum.wav");
+    Room r = Room.of(sounds: give g);
+    r.bring(slot: 3, samples: steady(frames: 48000, level: 0.5));
+    r.run(samples: FRAME);
+    return give r;
+}
+
+// What the coned sound is heard as asked for once at `place`.
+fn string facingAt(WorldPlace place) {
+    Room r = conedSound();
+    r.ask(sound: id(slot: 0), place: place);
+    r.run(samples: FRAME);
+    return r.heard();
+}
+
+fn void facingCases(ref Tally t) {
+    // The listener is at the centre, so what is 1 m to its right faces it turned a quarter to the left.
+    float32 left = HALF_TURN / 2.0;
+    Room r = conedSound();
+    r.entityAt(place: Optional::Some(value: SoundPlace.still(place: turnedSpot(x: 1.0, turned: 0.0, scale: F32Vec3.one()))));
+    r.askOn(sound: id(slot: 0), entity: h(slot: 5));
+    r.run(samples: FRAME);
+    string ahead = r.heard();
+    r.entityAt(place: Optional::Some(value: SoundPlace.still(place: turnedSpot(x: 1.0, turned: left, scale: F32Vec3.one()))));
+    r.run(samples: FRAME);
+    same(t: t, name: "MixerPlayer: a sound with a cone faces the way its entity does, along its -Z, and turns with it", got: ahead + " " + r.heard(),
+         want: "0|125 0|500");
+    r.entityAt(place: Optional::None);
+    r.run(samples: FRAME);
+    string gone = r.heard();
+    r.hearFrom(place: ears(zone: 0, position: v(x: 2.0, y: 0.0, z: 0.0), turned: 0.0));
+    r.run(samples: FRAME);
+    same(t: t, name: "MixerPlayer: and still faces that way once the entity has left the world", got: gone + " " + r.heard(), want: "0|500 125|0");
+    same(t: t, name: "MixerPlayer: one asked for at a place faces the way that place is turned",
+         got: facingAt(place: turnedSpot(x: 1.0, turned: 0.0, scale: F32Vec3.one())) + " " + facingAt(place: turnedSpot(x: 1.0, turned: left, scale: F32Vec3.one())),
+         want: "0|125 0|500");
+    // As far up as ahead and to the right, and turned as far down, back and to the left. The wrong way along any one of the
+    // three it would be 70 degrees off the listener, past the cone.
+    WorldPlace corner = WorldPlace.make(zone: ZoneCoord.origin(),
+                                        own: RelativePlace.of(position: v(x: 1.0, y: 1.0, z: -1.0),
+                                                              rotation: F32Quat.fromEuler(pitch: -0.61547971, yaw: 0.75 * HALF_TURN, roll: 0.0), scale: F32Vec3.one()));
+    same(t: t, name: "MixerPlayer: from up, ahead and to the right, turned to the listener, it is heard whole", got: facingAt(place: corner), want: "110|267");
+    same(t: t, name: "MixerPlayer: scaled, it faces the same way, and mirrored front to back the other",
+         got: facingAt(place: turnedSpot(x: 1.0, turned: left, scale: v(x: 3.0, y: 0.5, z: 0.01))) + " "
+              + facingAt(place: turnedSpot(x: 1.0, turned: left, scale: v(x: 1.0, y: 1.0, z: -1.0))) + " "
+              + facingAt(place: turnedSpot(x: 1.0, turned: 0.0 - left, scale: v(x: 1.0, y: 1.0, z: -1.0))),
+         want: "0|500 0|125 0|500");
+
+    Room s = conedSound();
+    s.sourceTurned(entity: h(slot: 6), sound: id(slot: 0), x: 1.0, turned: 0.0);
+    s.run(samples: FRAME);
+    string away = s.heard();
+    s.noSources();
+    s.sourceTurned(entity: h(slot: 6), sound: id(slot: 0), x: 1.0, turned: left);
+    s.run(samples: FRAME);
+    same(t: t, name: "MixerPlayer: a source's sound faces the way its entity does, and turns with it", got: away + " " + s.heard(), want: "0|125 0|500");
+}
+
+// A sound turning over every sample, all of it at the top of what is heard, 30 m to the right, its record's text `writes`
+// laid in a game whose air takes `takes` of the highs.
+fn string thirtyMetresOff(float64 takes, const ref string writes) {
+    GameSounds g = GameSounds.make();
+    g.setAirAbsorption(airAbsorption: takes);
+    string why = g.laySound(name: "hiss", tree: parsed(text: "{ " + writes + "\"variations\": [ { \"name\": \"a.wav\" } ] }"));
+    g.addFile(slot: 1, path: "a.wav");
+    Room r = Room.of(sounds: give g);
+    DynamicArray<float32> s = DynamicArray.empty();
+    isize i = 0;
+    while (i < 4800) { s.add(item: i % 2 == 0 ? 0.5 : -0.5); i = i + 1; }
+    r.bring(slot: 1, samples: SoundSamples.of(samples: give s, channels: 1, sampleRate: 48000.0));
+    r.ask(sound: id(slot: 0), place: spot(zone: 0, position: v(x: 30.0, y: 0.0, z: 0.0)));
+    r.run(samples: FRAME);
+    return why + r.heard();
+}
+
+fn void airCases(ref Tally t) {
+    same(t: t, name: "MixerPlayer: far off, a sound loses its highs by as much of real air as the game says, and keeps them where it says none",
+         got: thirtyMetresOff(takes: 1.0, writes: "") + " " + thirtyMetresOff(takes: 0.0, writes: ""), want: "0|0 0|-17");
+    same(t: t, name: "MixerPlayer: and by as much as its own record says, whatever the game does",
+         got: thirtyMetresOff(takes: 1.0, writes: "\"airAbsorption\": 0, ") + " " + thirtyMetresOff(takes: 0.0, writes: "\"airAbsorption\": 1, "),
+         want: "0|-17 0|0");
 }
 
 // The most a run's samples on the right differ from 0.5, in thousandths, from frame `from`.
@@ -869,6 +976,8 @@ fn void soundPlayerTests(ref Tally t) {
     readerCases(t: t);
     levelCases(t: t);
     placeCases(t: t);
+    facingCases(t: t);
+    airCases(t: t);
     zoneCases(t: t);
     fileCases(t: t);
     lifeCases(t: t);

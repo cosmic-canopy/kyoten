@@ -46,6 +46,7 @@ type resource AppRecord {
     @field(name: "assetHost") Optional<string> assetHostField = Optional::None;
     @field(name: "assetRetry") Optional<AssetRetryRecord> assetRetryField = Optional::None;
     @field(name: "backgroundThreads") Optional<int32> backgroundThreadsField = Optional::None;
+    @field(name: "airAbsorption") Optional<float64> airAbsorptionField = Optional::None;
     @field(name: "note", default) string noteField = "";
 
     public default ctor make() { }
@@ -67,6 +68,10 @@ type resource AppRecord {
     // How many threads its long work runs on, a picture's decoding first (frame-phases.md § Decided, 2026-12-27, question
     // 11), 1 or more; None when this record says nothing of it: a quarter of the cores where no layer does.
     public const fn Optional<int32> backgroundThreads() { return this.backgroundThreadsField; }
+    // How much of what the air takes of a far sound's highs its sounds lose (audio.md § Decided, 2026-12-30): 1 as much as
+    // real air, 0 none; None when this record says nothing of it, so a lower layer's stands. A sound's own record may say
+    // otherwise of that sound.
+    public const fn Optional<float64> airAbsorption() { return this.airAbsorptionField; }
     public const fn const ref string note() { return this.noteField; }
 }
 

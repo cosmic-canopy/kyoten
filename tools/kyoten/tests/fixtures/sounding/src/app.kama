@@ -123,6 +123,8 @@ fn uint8 main() {
     isize i = 0;
     while (i < sounds.sounds()) {
         names.add(item: copy sounds.soundName(index: i));
+        float64 air = match (sounds.soundAt(index: i).options()) { case Ok(value: o): o.airAbsorption; case Err(error: e): -1.0; };
+        println(s: "sounding: the air takes ${air} of " + names[i]);
         i = i + 1;
     }
 
@@ -174,7 +176,7 @@ fn uint8 main() {
     Rate clock = Rate.of(hz: baseHz, over: baseHz);
     Handoff none = Handoff.make(players: GameWorld::players, actions: GameWorld::actions());
     int64 step = 1;
-    while (step <= 15) {
+    while (step <= 17) {
         world.input(time: clock.at(step: step), handoff: none);
         world.update(time: clock.at(step: step));
         world.constraints(time: clock.at(step: step));

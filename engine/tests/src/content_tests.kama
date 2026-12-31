@@ -586,6 +586,39 @@ fn void appBackgroundThreads(ref Tally t) {
               why: said(no: refused, line: "content/app.records.json: `app.backgroundThreads` is 0: long work runs on at least one thread"));
 }
 
+// How much of what the air takes of a far sound's highs a game's sounds lose (audio.md § Decided, 2026-12-30): the highest
+// layer's `app.airAbsorption`; 0, none, when no layer says; and one below 0, or no number, refused, naming its file.
+fn void appAirAbsorption(ref Tally t) {
+    MemorySource low = MemorySource.make(label: "kyoten/content");
+    low.put(path: "app.records.json", text: "{ \"app\": { \"airAbsorption\": 1 } }");
+    MemorySource high = MemorySource.make(label: "content");
+    high.put(path: "app.records.json", text: "{ \"app\": { \"airAbsorption\": 0.25 } }");
+    LoadRefusals no = LoadRefusals.make();
+    Content c = readContent(stack: stackOf(low: give low, high: Optional::Some(value: give high)), no: no);
+    float64 quarter = c.airAbsorption();
+    t.verdict(name: "readContent: how much the air takes of a far sound's highs is the highest layer's that says",
+              why: quarter == 0.25 && !no.any() ? "" : "${quarter}, " + all(no: no));
+
+    MemorySource bare = MemorySource.make(label: "content");
+    bare.put(path: "cube.records.json", text: "{ \"prefabs\": { } }");
+    LoadRefusals nothing = LoadRefusals.make();
+    Content b = readContent(stack: stackOf(low: give bare, high: Optional::None), no: nothing);
+    float64 none = b.airAbsorption();
+    t.verdict(name: "readContent: with no layer saying, it takes nothing", why: none == 0.0 && !nothing.any() ? "" : "${none}, " + all(no: nothing));
+
+    int32 k = 0;
+    while (k < 2) {
+        string much = k == 0 ? "-0.5" : "1e999";
+        k = k + 1;
+        MemorySource wrong = MemorySource.make(label: "content");
+        wrong.put(path: "app.records.json", text: "{ \"app\": { \"airAbsorption\": " + much + " } }");
+        LoadRefusals refused = LoadRefusals.make();
+        Content w = readContent(stack: stackOf(low: give wrong, high: Optional::None), no: refused);
+        t.verdict(name: "readContent: an airAbsorption of " + much + " is refused, naming the file",
+                  why: refused.any() && w.airAbsorption() == 0.0 && all(no: refused).contains(substring: "content/app.records.json: ") ? "" : all(no: refused));
+    }
+}
+
 // A list of names as text, comma-separated, "" for none.
 fn string namesText(const ref DynamicArray<string> names) {
     string t = "";
@@ -1464,6 +1497,7 @@ unsafe fn void contentTests(ref Tally t) {
     appWindow(t: t);
     appAssetHost(t: t);
     appAssetRetry(t: t);
+    appAirAbsorption(t: t);
     appBackgroundThreads(t: t);
     bindingLayers(t: t);
 }

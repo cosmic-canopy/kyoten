@@ -4,4 +4,7 @@
     "same": { "prefab": "gong", "values": { "Rings": { "at": 7 } }, "note": "keeps its prefab's sound" },
     "with": { "prefab": "gong", "values": { "Rings": { "at": 10 } }, "note": "asks in the step the drone's reed does, from an earlier table" },
     "yardfan": { "prefab": "fan", "values": { "WorldTransform": { "position": { "z": -3 } }, "Runs": { "from": 60, "until": 1000000 } },
-                 "note": "what a page is heard by: on from a second in, past what the steps by hand reach, 5 m to the listener's right" } } }
+                 "note": "what a page is heard by: on from a second in, past what the steps by hand reach, 5 m to the listener's right" },
+    "yell": { "prefab": "bell", "values": { "WorldTransform": { "rotation": { "y": 1, "w": 0 } }, "Rings": { "sound": "siren", "at": 16 } },
+              "note": "turned half round, so it faces the wearer 2 m along +Z" },
+    "yellaway": { "prefab": "bell", "values": { "Rings": { "sound": "siren", "at": 17 } }, "note": "faces along -Z, as whatever is not turned does" } } }

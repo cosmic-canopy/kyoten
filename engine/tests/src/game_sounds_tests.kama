@@ -6,7 +6,7 @@
 import { Tally, kyoten::audio::GameSounds, kyoten::audio::SoundProblem, kyoten::frame::SoundFiles, kyoten::frame::SoundId, audiolib::sound::SoundOptions, std::collections::DynamicArray, std::memory::Owned,
          std::serialization::text::json::JsonValue, std::serialization::text::json::deserializeJsonBuffer };
 
-export { gameSoundsTests };
+export { gameSoundsTests, parsed };
 
 fn JsonValue parsed(const ref string text) {
     Result<JsonValue, Owned<Error>> r = deserializeJsonBuffer::<JsonValue>(src: copy text, strict: true);
@@ -32,6 +32,13 @@ fn string sound(const ref GameSounds g, isize index) {
     return made;
 }
 
+// How much of what the air takes sound `index` loses, in hundredths.
+fn string airOf(const ref GameSounds g, isize index) {
+    SoundOptions o = match (g.soundAt(index: index).options()) { case Ok(value: x): x; case Err(error: e): panic(msg: "no options"); };
+    int32 air = cast<int32>(o.airAbsorption * 100.0);
+    return "${air}";
+}
+
 fn void laid(ref Tally t) {
     GameSounds g = GameSounds.make();
     string why = g.laySound(name: "boom", tree: parsed(text: "{ \"gain\": 0.5, \"bus\": \"effects\", \"variations\": [ { \"name\": \"a.wav\" }, { \"name\": \"b.wav\", \"weight\": 3 } ] }"));
@@ -41,6 +48,14 @@ fn void laid(ref Tally t) {
     same(t: t, name: "GameSounds: a layer's record of a sound is laid over the ones below it, setting what it writes",
          got: "${count} " + sound(g: g, index: 0) + why, want: "2 boom 25 on `effects` placed a.wavx1 b.wavx3");
     same(t: t, name: "GameSounds: a sound is heard from its place unless its record says not", got: sound(g: g, index: 1), want: "click 100 on ``");
+    GameSounds far = GameSounds.make();
+    string whys = far.laySound(name: "a", tree: parsed(text: "{ }"));
+    far.setAirAbsorption(airAbsorption: 0.5);
+    whys = whys + far.laySound(name: "b", tree: parsed(text: "{ }"));
+    whys = whys + far.laySound(name: "c", tree: parsed(text: "{ \"airAbsorption\": 2 }"));
+    whys = whys + far.laySound(name: "c", tree: parsed(text: "{ \"gain\": 0.25 }"));
+    same(t: t, name: "GameSounds: a sound loses to the air as much of its highs as the game says, unless its record says how much",
+         got: airOf(g: far, index: 0) + " " + airOf(g: far, index: 1) + " " + airOf(g: far, index: 2) + whys, want: "0 50 200");
     string busWhy = g.layBus(name: "effects", tree: parsed(text: "{ \"gain\": 0.5, \"parent\": \"master\" }"));
     busWhy = busWhy + g.layBus(name: "effects", tree: parsed(text: "{ \"gain\": 0.25 }"));
     isize buses = g.buses();
