@@ -51,6 +51,12 @@
 //   kinematic body, the one kind that moves and may hold triangles, and for every character. Jolt applies it to two bodies
 //   when either has it. It smooths the seams inside one body and never one between two, so 160 boxes of one static body
 //   are one floor, and 160 bodies are not (2026-12-29, question 60).
+// - A ray (physics.md § Decided, 2026-12-31, questions 65 and 66) is Jolt's narrow phase's closest hit. It meets the object
+//   layers that share a collision layer with those its own meets, Jolt's groups over a set, so casting one adds no object
+//   layer; a game's collision matrix is even both ways, so that is what a body of its collision layer would meet. The part
+//   of a compound it met is the shape of that place in the body's list, which every compound is made from in order, and
+//   the inner body of a solid character is that character. The shapes given since the last step are settled first, by
+//   `readyRays`, or a ray before the first step would meet no static body of several.
 // - A step is Jolt's update in one collision step per 1/60 s, rounded up, as Jolt advises. Its report is not read yet:
 //   a step that dropped contacts reaches no one until the contract's step answers it (physics.md § Decided, a stopgap,
 //   named), and no step of a world of static bodies and characters can drop one.
@@ -62,12 +68,12 @@ import {
     kyoten::physics::BodyId, kyoten::physics::ShapeId, kyoten::physics::CharacterId, kyoten::physics::SharedShapeId, kyoten::physics::BodyShape, kyoten::physics::BodyState,
     kyoten::physics::CharacterMoved, kyoten::physics::Character, kyoten::physics::CharacterGround,
     kyoten::physics::GroundState, kyoten::physics::ColliderShape, kyoten::physics::MotionType as BodyMotionType,
-    kyoten::physics::CollisionLayerSet,
+    kyoten::physics::CollisionLayerSet, kyoten::physics::RayPasses, kyoten::physics::RayTarget, kyoten::physics::RayMet,
     jolt::PhysicsSystem, jolt::PhysicsError, jolt::Layers, jolt::Shape, jolt::StaticCompoundShapeSettings,
     jolt::MutableCompoundShapeSettings, jolt::BodyCreationSettings, jolt::MotionType,
     jolt::StepReport, jolt::CharacterVirtualSettings, jolt::ExtendedUpdateSettings, jolt::CharacterContact,
     jolt::PhysicsSettings as JoltSettings, jolt::BodyId as JoltBody, jolt::CharacterId as JoltCharacter,
-    jolt::GroundState as JoltGround, jolt::ShapeSubType,
+    jolt::GroundState as JoltGround, jolt::ShapeSubType, jolt::QueryFilter, jolt::RayHit as JoltRayHit,
 };
 
 export { Jolt };
@@ -279,6 +285,8 @@ type resource SharedMesh {
 type resource Jolt implements PhysicsBackend<This> {
     PhysicsSystem system;
     SortedMap<uint32, Walk> walks;
+    // Each solid character by its inner body's Jolt id, which a ray meets it by.
+    SortedMap<uint32, CharacterId> characterIn;
     // Each body made to be given shapes, one that moves or a static one, by its Jolt id: its shapes.
     SortedMap<uint32, Shapes> shapesOf;
     // The bodies whose shapes changed since they were last settled, each once, to be made of them as Jolt's static compound.
@@ -291,6 +299,7 @@ type resource Jolt implements PhysicsBackend<This> {
     ctor of(PhysicsSystem system) {
         this.system = give system;
         this.walks = SortedMap.empty();
+        this.characterIn = SortedMap.empty();
         this.shapesOf = SortedMap.empty();
         this.reshaped = DynamicArray.empty();
         this.lastShape = 0;
@@ -643,7 +652,11 @@ type resource Jolt implements PhysicsBackend<This> {
                             shape: outer, settings: s, position: position, rotation: F32Quat.identity(), objectLayer: layer,
                             innerBodyShape: inner, innerBodyLayer: layer);
                         match (added) {
-                            case Ok(value: c): { return Result::Ok(value: this.walking(id: c, character: character)); }
+                            case Ok(value: c): {
+                                CharacterId id = this.walking(id: c, character: character);
+                                this.characterIn.put(key: this.system.characterInnerBody(character: c).raw(), value: id);
+                                return Result::Ok(value: id);
+                            }
                             case Err(error: e): { return Result::Err(error: PhysicsRefused::BodyLimit); }
                         };
                     }
@@ -654,6 +667,8 @@ type resource Jolt implements PhysicsBackend<This> {
 
     public fn void removeCharacter(CharacterId character) {
         JoltCharacter c = joltCharacter(id: character);
+        JoltBody inner = this.system.characterInnerBody(character: c);
+        if (inner.isValid()) { Optional<CharacterId> met = this.characterIn.remove(key: inner.raw()); }
         this.system.removeCharacter(character: c);
         Optional<Walk> gone = this.walks.remove(key: c.raw());
     }
@@ -692,6 +707,40 @@ type resource Jolt implements PhysicsBackend<This> {
     public fn void step(float32 dt) {
         this.settleShapes();
         StepReport r = this.system.step(deltaTime: dt, collisionSteps: collisionSteps(dt: dt));
+    }
+
+    // Each body whose shapes changed made of them, as before a step.
+    public fn void readyRays() { this.settleShapes(); }
+
+    // Jolt's closest hit along the ray, of the object layers that share a collision layer with those `collisionLayer` meets,
+    // but for the bodies and the characters' inner bodies in `passes`. A part's place in a body's compound is its place in
+    // the body's shapes, and a body of one shape, which Jolt keeps no compound for, names that one.
+    public const fn Optional<RayMet> castRay(F32Vec3 from, F32Vec3 along, const ref CollisionLayerSet collisionLayer,
+                                             const ref RayPasses passes) {
+        QueryFilter filter = QueryFilter.ofGroups(groups: copy collisionLayer.meets());
+        foreach (BodyId b in passes.bodies()) { filter.ignore(body: joltBody(id: b)); }
+        foreach (CharacterId c in passes.characters()) {
+            JoltBody inner = this.system.characterInnerBody(character: joltCharacter(id: c));
+            if (inner.isValid()) { filter.ignore(body: inner); }
+        }
+        Optional<JoltRayHit> met = this.system.castRay(origin: from, direction: along, filter: filter);
+        match (met) {
+            case None: { return Optional::None; }
+            case Some(value: h): {
+                return Optional::Some(value: RayMet.of(target: this.targetOf(body: h.body, part: h.part), fraction: h.fraction,
+                                                       point: h.point, normal: h.normal));
+            }
+        };
+    }
+
+    // What Jolt's `body`, met at `part`, is to kyoten.
+    const fn RayTarget targetOf(JoltBody body, Optional<uint32> part) {
+        uint32 key = body.raw();
+        if (this.characterIn.contains(key: key)) { return RayTarget::Character(character: this.characterIn.getRef(key: key)); }
+        BodyId id = BodyId.of(raw: cast<uint64>(key));
+        if (!this.shapesOf.contains(key: key)) { return RayTarget::Body(body: id); }
+        isize at = match (part) { case Some(value: n): cast<isize>(n); case None: 0; };
+        return RayTarget::Shape(body: id, shape: ShapeId.of(raw: this.shapesOf.getRef(key: key).list()[at].id()));
     }
 
     // How `id` walks, kept: its step height and its maximum slope; and `id` as kyoten numbers it.

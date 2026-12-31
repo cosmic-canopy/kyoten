@@ -1,0 +1,27 @@
+// kyoten::frame::CollisionLayerId — a collision layer of the game's, as a component's field names it (physics.md
+// § Decided, 2026-12-31, question 66): what a weapon's ray is cast as.
+//
+// - **Records write it as the collision layer's name,** `"layer": "Shot"`, one of the root records' `collisionMatrix`,
+//   which the loader turns into its place there, as it turns a `SoundId`'s name into its sound's. Its wire form is that
+//   place, `{ "number": 3 }`, for a save, a replay and the network.
+// - **Its default is `Default`,** number 0, every game's first collision layer: what a field holds when its record leaves
+//   it out. In a game that names no collision layer, that one meets everything.
+// - **A component holds one, and a body is in one:** which collision layer a body is in is its `CollisionLayer`, a
+//   component of `kyoten::physics`; this is a number any component may hold, for what is asked of the physics world.
+
+export { CollisionLayerId };
+
+@generate(Serializable, Deserializable)
+type value CollisionLayerId implements Equatable<This> {
+    @field(name: "number") uint32 place = 0;
+
+    // `Default`.
+    public default ctor make() { }
+
+    // The loader hands ids out from the game's collision matrix; a test makes its own.
+    public ctor of(uint32 number) { this.place = number; }
+
+    public const fn uint32 number() { return this.place; }
+
+    public const fn bool equals(const ref CollisionLayerId other) { return this.place == other.place; }
+}

@@ -11,6 +11,8 @@ import {
     kyoten::physics::ColliderSource, kyoten::physics::SharedShapeId,
     kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::placeChild, kyoten::world::ZoneGrid,
     kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
+    kyoten::frame::CollisionLayerId, kyoten::world::ChildOf, kyoten::world::CurrentValue, kyoten::world::Found, kyoten::world::RayHit,
+    kyoten::physics::RayPasses, kyoten::physics::RayTarget, kyoten::physics::RayMet, std::math::sqrt, std::math::floor as roundedDown,
     kyoten::physics::BodyId, kyoten::physics::CharacterId, kyoten::physics::BodyShape, kyoten::physics::BodyState,
     kyoten::physics::CharacterMoved, kyoten::physics::Physics, kyoten::physics::Collider, kyoten::physics::ShapeOf,
     kyoten::physics::ShapeId,
@@ -57,6 +59,41 @@ type value FakeBody {
     }
 }
 
+// What a ray meets in the fake: a ball about each shape's middle, of its box's half size along X, half a metre for any
+// other and for a character. `body` holds it, itself for a body of one shape. A ray meets it once it is `ready`.
+type value FakeBall {
+    public uint64 body;
+    public F32Vec3 at;
+    public float32 radius;
+    public bool ready = false;
+
+    public ctor of(uint64 body, F32Vec3 at, float32 radius) {
+        this.body = body;
+        this.at = at;
+        this.radius = radius;
+    }
+}
+
+// The collision layers a fake's body is in and those it meets, a bit each.
+type value FakeLayers {
+    public uint64 layers;
+    public uint64 meets;
+
+    public ctor of(const ref CollisionLayerSet set) {
+        this.layers = 0;
+        this.meets = 0;
+        for (isize i = 0; i < 64; i = i + 1) {
+            if (set.collisionLayers().test(index: i)) { this.layers = this.layers | (1ui64 << i); }
+            if (set.meets().test(index: i)) { this.meets = this.meets | (1ui64 << i); }
+        }
+    }
+
+    // Whether each meets the other, as Jolt asks of two bodies.
+    public const fn bool meet(const ref FakeLayers other) {
+        return (this.layers & other.meets) != 0ui64 && (other.layers & this.meets) != 0ui64;
+    }
+}
+
 // A backend that says what it was asked, a line each, keeps the last values it was handed, and moves a character as a
 // point over a floor at y = 0: standing on it at or below it, in the air above. It holds `bodies` bodies at most, a
 // solid character's own included, refuses a box with a half size not above 0, a moving body of a density not above 0,
@@ -71,6 +108,8 @@ type value FakeBody {
 // spent there; a velocity set takes the place of each part it gives.
 // A static body made with no shape is given its shapes the same way, whatever their density, and weighs nothing. It holds
 // `most` shapes in one body at most, refusing one more as `BodyShapes`.
+// A ray meets a ball about each shape and each solid character, `FakeBall`, once it was made ready for rays, or a step
+// was taken.
 // It makes a hull of four points or more, and triangles of three indices or more, keeping what it was last handed, and a
 // body's shape of either weighs its density times its scale's volume.
 type resource FakeBackend implements PhysicsBackend<This> {
@@ -96,6 +135,12 @@ type resource FakeBackend implements PhysicsBackend<This> {
     int32 stepsHeld = 0;
     Push lastPushHeld = Push.make();
     SortedMap<uint64, string> heldIn;
+    SortedMap<uint64, FakeLayers> layersOf = SortedMap.empty();
+    SortedMap<uint64, F32Vec3> stoodAt = SortedMap.empty();
+    SortedMap<uint64, F32Quat> stoodTurn = SortedMap.empty();
+    SortedMap<uint64, FakeBall> bodyBall = SortedMap.empty();
+    SortedMap<uint64, FakeBall> shapeBall = SortedMap.empty();
+    SortedMap<uint64, FakeBall> characterBall = SortedMap.empty();
 
     ctor of(int32 limit, F32Vec3 gravity) {
         this.limit = limit;
@@ -151,6 +196,8 @@ type resource FakeBackend implements PhysicsBackend<This> {
         this.next = this.next + 1;
         this.asked.add(item: "static ${id}");
         this.heldIn.put(key: id, value: shownSet(s: collisionLayer));
+        this.layersOf.put(key: id, value: FakeLayers.of(set: collisionLayer));
+        this.bodyBall.put(key: id, value: FakeBall.of(body: id, at: position, radius: ballOf(shape: shape)));
         this.lastShapeHeld = shape;
         this.lastAtHeld = position;
         this.lastTurnHeld = rotation;
@@ -165,6 +212,9 @@ type resource FakeBackend implements PhysicsBackend<This> {
         this.next = this.next + 1;
         this.asked.add(item: "static body ${id}");
         this.heldIn.put(key: id, value: shownSet(s: collisionLayer));
+        this.layersOf.put(key: id, value: FakeLayers.of(set: collisionLayer));
+        this.stoodAt.put(key: id, value: position);
+        this.stoodTurn.put(key: id, value: rotation);
         this.lastAtHeld = position;
         this.lastTurnHeld = rotation;
         return Result::Ok(value: BodyId.of(raw: id));
@@ -179,6 +229,7 @@ type resource FakeBackend implements PhysicsBackend<This> {
         string kind = motion == MotionType::Dynamic ? "dynamic" : "kinematic";
         this.asked.add(item: kind + " ${id}");
         this.heldIn.put(key: id, value: shownSet(s: collisionLayer));
+        this.layersOf.put(key: id, value: FakeLayers.of(set: collisionLayer));
         this.moving.put(key: id, value: FakeBody.of(at: position, turn: rotation, motion: motion, mass: 0.0));
         this.lastAtHeld = position;
         this.lastTurnHeld = rotation;
@@ -198,6 +249,7 @@ type resource FakeBackend implements PhysicsBackend<This> {
         uint64 id = this.next;
         this.next = this.next + 1;
         this.asked.add(item: "shape ${id} of body ${owner}");
+        this.shapeBall.put(key: id, value: FakeBall.of(body: owner, at: position, radius: ballOf(shape: shape)));
         float32 cube = shape.scale.x * shape.scale.y * shape.scale.z;
         float32 volume = box ? 8.0 * h.x * h.y * h.z : (cube < 0.0 ? -cube : cube);
         float32 mass = shape.density * volume;
@@ -216,6 +268,7 @@ type resource FakeBackend implements PhysicsBackend<This> {
     public fn void removeShape(BodyId body, ShapeId shape) {
         uint64 owner = body.raw();
         uint64 id = shape.raw();
+        Optional<FakeBall> ball = this.shapeBall.remove(key: id);
         Optional<float32> gone = this.shapeMass.remove(key: id);
         match (gone) {
             case Some(value: m): {
@@ -232,6 +285,7 @@ type resource FakeBackend implements PhysicsBackend<This> {
         uint64 id = body.raw();
         string seen = shownSet(s: collisionLayer);
         this.asked.add(item: "collision layer body ${id}: " + seen);
+        this.layersOf.put(key: id, value: FakeLayers.of(set: collisionLayer));
         this.heldIn.put(key: id, value: give seen);
     }
 
@@ -239,6 +293,10 @@ type resource FakeBackend implements PhysicsBackend<This> {
         uint64 id = body.raw();
         this.held = this.held - 1;
         Optional<FakeBody> gone = this.moving.remove(key: id);
+        Optional<FakeBall> ball = this.bodyBall.remove(key: id);
+        DynamicArray<uint64> parts = DynamicArray.empty();
+        foreach (uint64 s in this.shapeBall) { if (this.shapeBall.getRef(key: s).body == id) { parts.add(item: s); } }
+        foreach (uint64 s in parts) { Optional<FakeBall> part = this.shapeBall.remove(key: s); }
         this.asked.add(item: "remove body ${id}");
     }
 
@@ -312,6 +370,8 @@ type resource FakeBackend implements PhysicsBackend<This> {
         this.next = this.next + 1;
         this.asked.add(item: "character ${id}");
         this.heldIn.put(key: id, value: shownSet(s: collisionLayer));
+        this.layersOf.put(key: id, value: FakeLayers.of(set: collisionLayer));
+        if (character.solid) { this.characterBall.put(key: id, value: FakeBall.of(body: id, at: F32Vec3.zero(), radius: 0.5)); }
         this.where.put(key: id, value: position);
         this.lastAtHeld = position;
         return Result::Ok(value: CharacterId.of(raw: id));
@@ -321,12 +381,14 @@ type resource FakeBackend implements PhysicsBackend<This> {
         uint64 id = character.raw();
         string seen = shownSet(s: collisionLayer);
         this.asked.add(item: "collision layer character ${id}: " + seen);
+        this.layersOf.put(key: id, value: FakeLayers.of(set: collisionLayer));
         this.heldIn.put(key: id, value: give seen);
     }
 
     public fn void removeCharacter(CharacterId character) {
         uint64 id = character.raw();
         Optional<F32Vec3> gone = this.where.remove(key: id);
+        Optional<FakeBall> ball = this.characterBall.remove(key: id);
         this.asked.add(item: "remove character ${id}");
     }
 
@@ -384,6 +446,66 @@ type resource FakeBackend implements PhysicsBackend<This> {
         this.stepsHeld = this.stepsHeld + 1;
         this.lastDtHeld = dt;
         this.asked.add(item: "step");
+        this.readyRays();
+    }
+
+    public fn void readyRays() {
+        readied(balls: ref this.bodyBall);
+        readied(balls: ref this.shapeBall);
+        readied(balls: ref this.characterBall);
+    }
+
+    public const fn Optional<RayMet> castRay(F32Vec3 from, F32Vec3 along, const ref CollisionLayerSet collisionLayer,
+                                             const ref RayPasses passes) {
+        FakeLayers ray = FakeLayers.of(set: collisionLayer);
+        SortedMap<uint64, bool> passed = SortedMap.empty();
+        foreach (BodyId b in passes.bodies()) { passed.put(key: b.raw(), value: true); }
+        foreach (CharacterId c in passes.characters()) { passed.put(key: c.raw(), value: true); }
+        Optional<RayMet> nearest = Optional::None;
+        float32 best = 2.0;
+        foreach (uint64 id in this.bodyBall) {
+            FakeBall ball = this.bodyBall.getRef(key: id);
+            if (passed.contains(key: id) || !ray.meet(other: this.layersOf.getRef(key: id))) { continue; }
+            this.nearer(ball: ball, at: ball.at, from: from, along: along, target: RayTarget::Body(body: BodyId.of(raw: id)),
+                        best: ref best, nearest: ref nearest);
+        }
+        foreach (uint64 id in this.shapeBall) {
+            FakeBall ball = this.shapeBall.getRef(key: id);
+            if (passed.contains(key: ball.body) || !ray.meet(other: this.layersOf.getRef(key: ball.body))) { continue; }
+            bool moves = this.moving.contains(key: ball.body);
+            F32Vec3 home = moves ? this.moving.getRef(key: ball.body).at : this.stoodAt.getRef(key: ball.body);
+            F32Quat turn = moves ? this.moving.getRef(key: ball.body).turn : this.stoodTurn.getRef(key: ball.body);
+            this.nearer(ball: ball, at: home + turn.rotate(v: ball.at), from: from, along: along,
+                        target: RayTarget::Shape(body: BodyId.of(raw: ball.body), shape: ShapeId.of(raw: id)), best: ref best, nearest: ref nearest);
+        }
+        foreach (uint64 id in this.characterBall) {
+            FakeBall ball = this.characterBall.getRef(key: id);
+            if (passed.contains(key: id) || !ray.meet(other: this.layersOf.getRef(key: id))) { continue; }
+            this.nearer(ball: ball, at: this.where.getRef(key: id), from: from, along: along,
+                        target: RayTarget::Character(character: CharacterId.of(raw: id)), best: ref best, nearest: ref nearest);
+        }
+        return nearest;
+    }
+
+    // `ball`, its middle at `at`, met by the ray nearer than `best`: kept as `nearest`.
+    const fn void nearer(const ref FakeBall ball, F32Vec3 at, F32Vec3 from, F32Vec3 along, RayTarget target,
+                         ref float32 best, ref Optional<RayMet> nearest) {
+        if (!ball.ready) { return; }
+        F32Vec3 out = from - at;
+        float32 a = along.lengthSq();
+        float32 half = out.dot(r: along);
+        float32 past = out.lengthSq() - ball.radius * ball.radius;
+        float32 fraction = 0.0;
+        if (past > 0.0) {
+            float32 inside = half * half - a * past;
+            if (inside < 0.0) { return; }
+            fraction = (0.0 - half - sqrt(x: inside)) / a;
+            if (fraction < 0.0 || fraction > 1.0) { return; }
+        }
+        if (fraction >= best) { return; }
+        best = fraction;
+        F32Vec3 point = from + along * fraction;
+        nearest = Optional::Some(value: RayMet.of(target: target, fraction: fraction, point: point, normal: (point - at).normalized()));
     }
 
     // What it was asked, in order, joined by ", ".
@@ -411,6 +533,19 @@ type resource FakeBackend implements PhysicsBackend<This> {
     public const fn F32Vec3 angularOf(uint64 id) { FakeBody b = this.moving.getRef(key: id); return b.angular; }
     // The pair of the collision layer body or character `id` was made in or last moved to, as "in 1 meets 0".
     public const fn string collisionLayerOf(uint64 id) { return copy this.heldIn.getRef(key: id); }
+}
+
+fn float32 ballOf(const ref BodyShape shape) { return shape.kind == ColliderShape::Box ? shape.halfExtent.x : 0.5; }
+
+// Every ball of `balls` ready for rays.
+fn void readied(ref SortedMap<uint64, FakeBall> balls) {
+    DynamicArray<uint64> ids = DynamicArray.empty();
+    foreach (uint64 id in balls) { ids.add(item: id); }
+    foreach (uint64 id in ids) {
+        FakeBall b = balls.getRef(key: id);
+        b.ready = true;
+        balls.put(key: id, value: b);
+    }
 }
 
 // A fake body's mass, 1 kg with no shape, as Jolt's empty shape weighs.
@@ -1790,6 +1925,191 @@ fn void staticBodies(ref Tally t) {
               why: says.contains(substring: "`\"StaticBody\": {}`") && says.contains(substring: "kinematic `Body`") ? "" : "says `${says}`");
 }
 
+// Each child's parent, as a test wrote it, read as the generated world reads `ChildOf`.
+type resource FakeParents implements CurrentValue<ChildOf> {
+    SortedMap<Handle, Handle> parentOf = SortedMap.empty();
+
+    public ctor none() { }
+
+    public fn void hang(Handle child, Handle under) { this.parentOf.put(key: child, value: under); }
+
+    public const fn Found<ChildOf> get(Handle of) {
+        if (!this.parentOf.contains(key: of)) { return Found::Gone; }
+        return Found::Here(value: ChildOf.of(parent: this.parentOf.getRef(key: of)));
+    }
+}
+
+fn Handle entity(uint32 slot) { return Handle.of(slot: slot, generation: 1); }
+
+// A place `x`, `y`, `z` from the origin zone's centre, unturned.
+fn WorldTransform spot(float32 x, float32 y, float32 z) {
+    WorldTransform at = WorldTransform.identity();
+    at.position = F32Vec3.of(x: x, y: y, z: z);
+    return at;
+}
+
+// What a ray from 1 m up at the origin zone's centre along the world's X meets, for `range` metres, as `layer`, ignoring
+// `ignoring`: "part of body at x, facing nx, after d", or "nothing".
+fn string alongX(const ref Physics<FakeBackend> p, const ref CurrentValue<ChildOf> parents, float32 range, uint32 layer, Handle ignoring) {
+    Optional<RayHit> met = p.closest(grid: ZoneGrid.of(size: 64), parents: parents, from: spot(x: 0.0, y: 1.0, z: 0.0).world(),
+                                     direction: F32Vec3.unitX(), range: range, layer: CollisionLayerId.of(number: layer), ignoring: ignoring);
+    return shownHit(met: met);
+}
+
+// `v` to the nearest sixteenth.
+fn F32Vec3 rounded(F32Vec3 v) {
+    return F32Vec3.of(x: roundedDown(x: v.x * 16.0 + 0.5) / 16.0, y: roundedDown(x: v.y * 16.0 + 0.5) / 16.0, z: roundedDown(x: v.z * 16.0 + 0.5) / 16.0);
+}
+
+// What a ray from the middle of the box at 10 m meets.
+fn string fromInside(const ref Physics<FakeBackend> p, F32Vec3 direction, float32 range) {
+    FakeParents tree = FakeParents.none();
+    CurrentValue<ChildOf> none = tree;
+    return shownHit(met: p.closest(grid: ZoneGrid.of(size: 64), parents: none, from: spot(x: 10.0, y: 1.0, z: 0.0).world(),
+                                   direction: direction, range: range, layer: CollisionLayerId.make(), ignoring: Handle.none()));
+}
+
+fn string shownHit(const ref Optional<RayHit> met) {
+    match (met) {
+        case Some(value: h): {
+            uint32 part = h.collider.slot();
+            uint32 body = h.body.slot();
+            string at = shown(v: rounded(v: h.at.position()));
+            string normal = shown(v: rounded(v: h.normal));
+            float32 far = rounded(v: F32Vec3.of(x: h.distance, y: 0.0, z: 0.0)).x;
+            return "${part} of ${body} at ${at} facing ${normal} after ${far}";
+        }
+        case None: { return "nothing"; }
+    };
+}
+
+fn string metAs(const ref string got, const ref string want) { return got == want ? "" : "met ${got}, wanted ${want}"; }
+
+// A ray asked of the physics world (physics.md § Decided, 2026-12-31, questions 65 and 66).
+fn void rays(ref Tally t) {
+    Assets<Model> models = noModels();
+    ZoneGrid grid = ZoneGrid.of(size: 64);
+    CollisionLayer first = CollisionLayer.make();
+    FakeParents bare = FakeParents.none();
+    CurrentValue<ChildOf> alone = bare;
+    Handle none = Handle.none();
+
+    // Two boxes in the ray's way, 1 m wide, at 10 m and at 20.
+    Physics<FakeBackend> p = world();
+    string why = joins(p: ref p, models: models, me: entity(slot: 2), body: entity(slot: 2), collider: Collider.make(), collisionLayer: first, at: spot(x: 20.0, y: 1.0, z: 0.0));
+    if (why.isEmpty()) { why = joins(p: ref p, models: models, me: entity(slot: 1), body: entity(slot: 1), collider: Collider.make(), collisionLayer: first, at: spot(x: 10.0, y: 1.0, z: 0.0)); }
+    string whyReady = copy why;
+    if (whyReady.isEmpty()) { whyReady = metAs(got: alongX(p: p, parents: alone, range: 100.0, layer: 0, ignoring: none), want: "nothing"); }
+    p.readyRays();
+    if (why.isEmpty()) { why = metAs(got: alongX(p: p, parents: alone, range: 100.0, layer: 0, ignoring: none), want: "1 of 1 at (9.5, 1, 0) facing (-1, 0, 0) after 9.5"); }
+    if (whyReady.isEmpty()) { whyReady = copy why; }
+    t.verdict(name: "physics: a ray meets the nearest body in its way, and answers its entity, where, the way it faces there and how far", why: why);
+    t.verdict(name: "physics: what was made since the last step is met once the backend is told to make ready for rays", why: whyReady);
+
+    string whyRange = metAs(got: alongX(p: p, parents: alone, range: 9.25, layer: 0, ignoring: none), want: "nothing");
+    if (whyRange.isEmpty()) { whyRange = metAs(got: alongX(p: p, parents: alone, range: 9.75, layer: 0, ignoring: none), want: "1 of 1 at (9.5, 1, 0) facing (-1, 0, 0) after 9.5"); }
+    if (whyRange.isEmpty()) {
+        Optional<RayHit> far = p.closest(grid: grid, parents: alone, from: spot(x: 0.0, y: 1.0, z: 0.0).world(), direction: F32Vec3.of(x: 4.0, y: 0.0, z: 0.0),
+                                         range: 9.25, layer: CollisionLayerId.make(), ignoring: none);
+        whyRange = metAs(got: shownHit(met: far), want: "nothing");
+    }
+    if (whyRange.isEmpty()) {
+        Optional<RayHit> close = p.closest(grid: grid, parents: alone, from: spot(x: 0.0, y: 1.0, z: 0.0).world(), direction: F32Vec3.of(x: 0.25, y: 0.0, z: 0.0),
+                                          range: 100.0, layer: CollisionLayerId.make(), ignoring: none);
+        whyRange = metAs(got: shownHit(met: close), want: "1 of 1 at (9.5, 1, 0) facing (-1, 0, 0) after 9.5");
+    }
+    t.verdict(name: "physics: a ray reaches its range in metres and no further, whatever its direction's length", why: whyRange);
+
+    string whyNo = metAs(got: fromInside(p: p, direction: F32Vec3.unitX(), range: 1.0), want: "1 of 1 at (10, 1, 0) facing (-1, 0, 0) after 0");
+    if (whyNo.isEmpty()) { whyNo = metAs(got: fromInside(p: p, direction: F32Vec3.zero(), range: 1.0), want: "nothing"); }
+    if (whyNo.isEmpty()) { whyNo = metAs(got: fromInside(p: p, direction: F32Vec3.of(x: nanOf(), y: 0.0, z: 0.0), range: 1.0), want: "nothing"); }
+    if (whyNo.isEmpty()) { whyNo = metAs(got: fromInside(p: p, direction: F32Vec3.unitX(), range: 0.0), want: "nothing"); }
+    if (whyNo.isEmpty()) { whyNo = metAs(got: fromInside(p: p, direction: F32Vec3.unitX(), range: -1.0), want: "nothing"); }
+    if (whyNo.isEmpty()) { whyNo = metAs(got: fromInside(p: p, direction: F32Vec3.unitX(), range: nanOf()), want: "nothing"); }
+    t.verdict(name: "physics: a ray from inside a body meets it at once, and one of no direction, of no range or of a number that is none meets nothing", why: whyNo);
+
+    // From a zone two along X, whose centre is 128 m on, back at the box 10 m from the origin's.
+    WorldTransform away = spot(x: -100.0, y: 1.0, z: 0.0);
+    away.zone = ZoneCoord.of(x: 2, y: 0, z: 0);
+    Optional<RayHit> across = p.closest(grid: grid, parents: alone, from: away.world(), direction: F32Vec3.of(x: -1.0, y: 0.0, z: 0.0), range: 100.0,
+                                        layer: CollisionLayerId.make(), ignoring: none);
+    string whyZone = metAs(got: shownHit(met: across), want: "2 of 2 at (-107.5, 1, 0) facing (1, 0, 0) after 7.5");
+    if (whyZone.isEmpty()) {
+        whyZone = match (across) { case Some(value: h): h.at.zone().x == 2 ? "" : "in another zone than the ray's own"; case None: "nothing"; };
+    }
+    t.verdict(name: "physics: a ray crosses zones, and answers where in the one it started in", why: whyZone);
+
+    p.removeCollider(who: entity(slot: 1));
+    t.verdict(name: "physics: a body removed is met no more", why: metAs(got: alongX(p: p, parents: alone, range: 100.0, layer: 0, ignoring: none),
+                                                                          want: "2 of 2 at (19.5, 1, 0) facing (-1, 0, 0) after 19.5"));
+
+    // A yard standing at 10 m with a floor 4 m behind it and a wall 6 m, and a cart that moves, at 30 m, its handle nearer.
+    Physics<FakeBackend> q = world();
+    string whyPart = stands(p: ref q, me: entity(slot: 1), collisionLayer: first, at: spot(x: 10.0, y: 0.0, z: 0.0));
+    if (whyPart.isEmpty()) { whyPart = joins(p: ref q, models: models, me: entity(slot: 2), body: entity(slot: 1), collider: Collider.make(), collisionLayer: first, at: spot(x: 16.0, y: 1.0, z: 0.0)); }
+    if (whyPart.isEmpty()) { whyPart = joins(p: ref q, models: models, me: entity(slot: 3), body: entity(slot: 1), collider: Collider.make(), collisionLayer: first, at: spot(x: 14.0, y: 1.0, z: 0.0)); }
+    WorldTransform cart = spot(x: 30.0, y: 1.0, z: 0.0);
+    if (whyPart.isEmpty()) { whyPart = refusedAs(r: addBody(physics: q, grid: grid, me: entity(slot: 4), body: Body.make(), collisionLayer: first, transform: cart)); }
+    if (whyPart.isEmpty()) { whyPart = joins(p: ref q, models: models, me: entity(slot: 4), body: entity(slot: 4), collider: Collider.make(), collisionLayer: first, at: cart); }
+    if (whyPart.isEmpty()) { whyPart = joins(p: ref q, models: models, me: entity(slot: 5), body: entity(slot: 4), collider: Collider.make(), collisionLayer: first, at: spot(x: 28.0, y: 1.0, z: 0.0)); }
+    q.readyRays();
+    if (whyPart.isEmpty()) { whyPart = metAs(got: alongX(p: q, parents: alone, range: 100.0, layer: 0, ignoring: none), want: "3 of 1 at (13.5, 1, 0) facing (-1, 0, 0) after 13.5"); }
+    q.removeCollider(who: entity(slot: 3));
+    if (whyPart.isEmpty()) { whyPart = metAs(got: alongX(p: q, parents: alone, range: 100.0, layer: 0, ignoring: none), want: "2 of 1 at (15.5, 1, 0) facing (-1, 0, 0) after 15.5"); }
+    if (whyPart.isEmpty()) { whyPart = metAs(got: alongX(p: q, parents: alone, range: 100.0, layer: 0, ignoring: entity(slot: 1)), want: "5 of 4 at (27.5, 1, 0) facing (-1, 0, 0) after 27.5"); }
+    q.removeBody(who: entity(slot: 1));
+    q.removeCollider(who: entity(slot: 5));
+    if (whyPart.isEmpty()) { whyPart = metAs(got: alongX(p: q, parents: alone, range: 100.0, layer: 0, ignoring: none), want: "4 of 4 at (29.5, 1, 0) facing (-1, 0, 0) after 29.5"); }
+    t.verdict(name: "physics: a ray names the part it met of a body of several, one that stands or one that moves, and the body's own entity", why: whyPart);
+
+    // A walker at 5 m with a shield below it, itself holding a boss, each a body of its own; a ghost at 3 m; a wall at 20.
+    Physics<FakeBackend> w = world();
+    FakeParents hung = FakeParents.none();
+    hung.hang(child: entity(slot: 2), under: entity(slot: 1));
+    hung.hang(child: entity(slot: 3), under: entity(slot: 2));
+    CurrentValue<ChildOf> tree = hung;
+    Character solid = Character.make();
+    solid.solid = true;
+    Character ghost = Character.make();
+    ghost.solid = false;
+    string whyWalker = refusedAs(r: addCharacter(physics: w, grid: grid, me: entity(slot: 1), character: solid, collisionLayer: first, transform: spot(x: 5.0, y: 1.0, z: 0.0)));
+    if (whyWalker.isEmpty()) { whyWalker = refusedAs(r: addCharacter(physics: w, grid: grid, me: entity(slot: 9), character: ghost, collisionLayer: first, transform: spot(x: 3.0, y: 1.0, z: 0.0))); }
+    if (whyWalker.isEmpty()) { whyWalker = refusedAs(r: addBody(physics: w, grid: grid, me: entity(slot: 2), body: kinematic(), collisionLayer: first, transform: spot(x: 7.0, y: 1.0, z: 0.0))); }
+    if (whyWalker.isEmpty()) { whyWalker = joins(p: ref w, models: models, me: entity(slot: 2), body: entity(slot: 2), collider: Collider.make(), collisionLayer: first, at: spot(x: 7.0, y: 1.0, z: 0.0)); }
+    if (whyWalker.isEmpty()) { whyWalker = joins(p: ref w, models: models, me: entity(slot: 3), body: entity(slot: 3), collider: Collider.make(), collisionLayer: first, at: spot(x: 9.0, y: 1.0, z: 0.0)); }
+    if (whyWalker.isEmpty()) { whyWalker = joins(p: ref w, models: models, me: entity(slot: 4), body: entity(slot: 4), collider: Collider.make(), collisionLayer: first, at: spot(x: 20.0, y: 1.0, z: 0.0)); }
+    w.readyRays();
+    if (whyWalker.isEmpty()) { whyWalker = metAs(got: alongX(p: w, parents: tree, range: 100.0, layer: 0, ignoring: none), want: "1 of 1 at (4.5, 1, 0) facing (-1, 0, 0) after 4.5"); }
+    t.verdict(name: "physics: a ray meets a solid character, by its entity, and passes one that is not solid", why: whyWalker);
+
+    string wall = "4 of 4 at (19.5, 1, 0) facing (-1, 0, 0) after 19.5";
+    string whyOwn = metAs(got: alongX(p: w, parents: tree, range: 100.0, layer: 0, ignoring: entity(slot: 1)), want: wall);
+    t.verdict(name: "physics: a ray passes the entity it ignores, its body and each body below it, however deep, and meets what is behind them", why: whyOwn);
+    string whyBeside = metAs(got: alongX(p: w, parents: tree, range: 100.0, layer: 0, ignoring: entity(slot: 2)), want: "1 of 1 at (4.5, 1, 0) facing (-1, 0, 0) after 4.5");
+    if (whyBeside.isEmpty()) { whyBeside = metAs(got: alongX(p: w, parents: alone, range: 100.0, layer: 0, ignoring: entity(slot: 1)), want: "2 of 2 at (6.5, 1, 0) facing (-1, 0, 0) after 6.5"); }
+    t.verdict(name: "physics: a ray meets a body above the entity it ignores, and one that does not hang below it", why: whyBeside);
+
+    Physics<FakeBackend> s = world();
+    string whyWhole = refusedAs(r: addBody(physics: s, grid: grid, me: entity(slot: 1), body: Body.make(), collisionLayer: first, transform: spot(x: 5.0, y: 1.0, z: 0.0)));
+    if (whyWhole.isEmpty()) { whyWhole = joins(p: ref s, models: models, me: entity(slot: 2), body: entity(slot: 1), collider: Collider.make(), collisionLayer: first, at: spot(x: 5.0, y: 1.0, z: 0.0)); }
+    if (whyWhole.isEmpty()) { whyWhole = joins(p: ref s, models: models, me: entity(slot: 3), body: entity(slot: 1), collider: Collider.make(), collisionLayer: first, at: spot(x: 8.0, y: 1.0, z: 0.0)); }
+    s.readyRays();
+    if (whyWhole.isEmpty()) { whyWhole = metAs(got: alongX(p: s, parents: alone, range: 100.0, layer: 0, ignoring: entity(slot: 3)), want: "nothing"); }
+    t.verdict(name: "physics: a ray that ignores one part of a body passes the whole of it", why: whyWhole);
+
+    // Player meets Default and Enemy, Enemy meets Player alone: a wall of `Default` at 5 m, an enemy at 10.
+    Physics<FakeBackend> a = world();
+    a.useMatrix(matrix: arena());
+    string whyLayer = joins(p: ref a, models: models, me: entity(slot: 1), body: entity(slot: 1), collider: Collider.make(), collisionLayer: first, at: spot(x: 5.0, y: 1.0, z: 0.0));
+    if (whyLayer.isEmpty()) { whyLayer = joins(p: ref a, models: models, me: entity(slot: 2), body: entity(slot: 2), collider: Collider.make(), collisionLayer: CollisionLayer.of(number: 2), at: spot(x: 10.0, y: 1.0, z: 0.0)); }
+    a.readyRays();
+    if (whyLayer.isEmpty()) { whyLayer = metAs(got: alongX(p: a, parents: alone, range: 100.0, layer: 1, ignoring: none), want: "1 of 1 at (4.5, 1, 0) facing (-1, 0, 0) after 4.5"); }
+    if (whyLayer.isEmpty()) { whyLayer = metAs(got: alongX(p: a, parents: alone, range: 100.0, layer: 1, ignoring: entity(slot: 1)), want: "2 of 2 at (9.5, 1, 0) facing (-1, 0, 0) after 9.5"); }
+    if (whyLayer.isEmpty()) { whyLayer = metAs(got: alongX(p: a, parents: alone, range: 100.0, layer: 2, ignoring: none), want: "nothing"); }
+    if (whyLayer.isEmpty()) { whyLayer = metAs(got: alongX(p: a, parents: alone, range: 100.0, layer: 0, ignoring: entity(slot: 1)), want: "nothing"); }
+    t.verdict(name: "physics: a ray cast as a collision layer meets what the game's matrix says that one meets, and nothing else", why: whyLayer);
+}
+
 fn void physicsTests(ref Tally t) {
     makeWorld(t: t);
     colliders(t: t);
@@ -1803,4 +2123,5 @@ fn void physicsTests(ref Tally t) {
     pushes(t: t);
     collisionLayers(t: t);
     staticBodies(t: t);
+    rays(t: t);
 }

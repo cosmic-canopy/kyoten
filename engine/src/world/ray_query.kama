@@ -1,0 +1,50 @@
+// kyoten::world::RayQuery — a ray asked of the physics world, answered at once (physics.md § Decided, 2026-12-31,
+// questions 65 and 66; REFERENCE.md § What a processor takes).
+//
+// - **A processor takes `const ref RayQuery`** and asks, `closest(from:, direction:, range:, layer:, ignoring:)`: a shot, a
+//   line of sight, the ground under a foot. It is answered with the nearest thing met, or none.
+// - **It is a contract of the world tier that an engine module implements,** `kyoten::physics`' `Physics` (architecture.md
+//   § Decided, 2026-11-04), so AI and audio ask without importing physics, and the solver is the game's choice.
+// - **It meets the bodies as they are when it is asked:** in Constraints, ordered after physics, as this step left them; in
+//   every other phase as the last step did. A processor of Constraints with no order against physics' own is refused at
+//   build, as any two that conflict are.
+// - **A ray is cast as one collision layer,** and the game's collision matrix alone says what it meets (question 66): a
+//   body is met when its collision layer and the ray's meet. No body need be in it.
+// - **`ignoring` is passed through,** with every body it is part of or that hangs below it: a ray from a player's eye starts
+//   inside the player's own body. `Handle.none()` ignores nothing.
+// - **A body is solid:** a ray that starts inside a box, a hull or a character meets it at once, at distance 0, its
+//   normal back along the ray, as PhysX answers one. A mesh of triangles is met from the front of each alone.
+// - **A character is met when it is `solid`,** by its body, a little narrower than its capsule.
+
+import { std::math::F32Vec3, kyoten::frame::Handle, kyoten::frame::WorldPlace, kyoten::frame::CollisionLayerId };
+
+export { RayQuery, RayHit };
+
+// The nearest thing a ray met.
+type value RayHit {
+    // The entity whose collider it met, a part of a body of several, or the character it met.
+    public Handle collider;
+    // The entity whose body that collider is a shape of: itself, unless a `Body` or a `StaticBody` above it holds it.
+    public Handle body;
+    // Where, in the zone the ray started in, unturned: a sound's place, or an effect's.
+    public WorldPlace at;
+    // The way the surface faces there, of length 1, in the world's axes; back along the ray for one that started inside.
+    public F32Vec3 normal;
+    // How far along the ray, in metres.
+    public float32 distance;
+
+    public ctor of(Handle collider, Handle body, WorldPlace at, F32Vec3 normal, float32 distance) {
+        this.collider = collider;
+        this.body = body;
+        this.at = at;
+        this.normal = normal;
+        this.distance = distance;
+    }
+}
+
+type contract RayQuery for resource {
+    // The nearest thing met by a ray from `from`'s position, a transform's `world()`, along `direction`, in the world's
+    // axes and of any length, for `range` metres, cast as collision layer `layer`, passing `ignoring` and what is below it
+    // through; or none. A direction of no length, or a range not above 0, meets nothing.
+    const fn Optional<RayHit> closest(WorldPlace from, F32Vec3 direction, float32 range, CollisionLayerId layer, Handle ignoring);
+}

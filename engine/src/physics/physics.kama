@@ -27,13 +27,17 @@
 //   until the generated loader hands it the game's (physics.md § Decided, 2026-12-16, questions 30, 31 and 33, and
 //   2026-12-17, question 35). A send of an entity's `CollisionLayer` moves every body it has to the one sent, its value
 //   hook calling `moveCollisionLayer`, and one unchanged moves none.
+// - It answers a ray, `closest`, which the generated world hands a processor as `kyoten::world::RayQuery` (physics.md
+//   § Decided, 2026-12-31, questions 65 and 66): cast by the backend as a collision layer of the matrix's, and what it met
+//   named by its entities, which each body, shape and character is kept beside.
 
 import {
     kyoten::frame::Asset, kyoten::frame::Assets, kyoten::frame::Model, MeshKey, MeshTriangles, Shear, shearOf, pointsOf, trianglesOf,
     std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, std::collections::DynamicArray, kyoten::frame::Handle, kyoten::frame::ZoneCoord,
     kyoten::frame::WorldPlace,
-    kyoten::world::WorldTransform, kyoten::world::ZoneGrid,
-    PhysicsBackend, PhysicsSettings, PhysicsRefused, BodyId, ShapeId, CharacterId, SharedShapeId, BodyShape, BodyState, CharacterMoved,
+    std::math::F32Mat3, kyoten::frame::CollisionLayerId,
+    kyoten::world::WorldTransform, kyoten::world::ZoneGrid, kyoten::world::RayHit, kyoten::world::CurrentValue, kyoten::world::Found, kyoten::world::ChildOf,
+    RayPasses, RayTarget, RayMet, PhysicsBackend, PhysicsSettings, PhysicsRefused, BodyId, ShapeId, CharacterId, SharedShapeId, BodyShape, BodyState, CharacterMoved,
     Collider, ColliderShape, ShapeOf, MotionType, Body, BodyMotion, Push, SetVelocity, Character, CharacterMotion,
     CharacterGround, CollisionLayer, CollisionMatrix,
 };
@@ -93,6 +97,11 @@ type resource Physics<B: PhysicsBackend<B>> {
     SortedMap<Handle, Kept> characterOf;
     CollisionMatrix collisionMatrix;
     SortedMap<Handle, uint32> layerOf;
+    // The entity of each body, of either map above, of each shape given to one, and of each character, by its backend's
+    // number: what a ray met, named.
+    SortedMap<uint64, Handle> bodyEntity;
+    SortedMap<uint64, Handle> shapeEntity;
+    SortedMap<uint64, Handle> characterEntity;
     int64 countedStep = -1;
     int32 pushesLost = 0;
     int32 velocitiesLost = 0;
@@ -115,6 +124,9 @@ type resource Physics<B: PhysicsBackend<B>> {
         this.characterOf = SortedMap.empty();
         this.collisionMatrix = CollisionMatrix.make();
         this.layerOf = SortedMap.empty();
+        this.bodyEntity = SortedMap.empty();
+        this.shapeEntity = SortedMap.empty();
+        this.characterEntity = SortedMap.empty();
     }
 
     // Its collision matrix made `matrix`, the game's, before it holds any body: the generated loader hands it over as
@@ -209,6 +221,7 @@ type resource Physics<B: PhysicsBackend<B>> {
         match (added) {
             case Ok(value: id): {
                 this.bodyOf.put(key: who, value: id);
+                this.bodyEntity.put(key: id.raw(), value: who);
                 this.keepLayer(who: who, collisionLayer: collisionLayer);
                 return Result::Ok(value: Unit::Unit);
             }
@@ -278,6 +291,7 @@ type resource Physics<B: PhysicsBackend<B>> {
         match (added) {
             case Ok(value: id): {
                 this.partOf.put(key: who, value: Part.of(body: body, id: id));
+                this.shapeEntity.put(key: id.raw(), value: who);
                 return Result::Ok(value: Unit::Unit);
             }
             case Err(error: e): { return Result::Err(error: e); }
@@ -288,12 +302,16 @@ type resource Physics<B: PhysicsBackend<B>> {
     public fn void removeCollider(Handle who) {
         Optional<BodyId> gone = this.bodyOf.remove(key: who);
         match (gone) {
-            case Some(value: id): { this.backend.removeBody(body: id); }
+            case Some(value: id): {
+                this.backend.removeBody(body: id);
+                this.forgetBody(id: id);
+            }
             case None: { }
         };
         Optional<Part> part = this.partOf.remove(key: who);
         match (part) {
             case Some(value: s): {
+                this.forgetShape(id: s.id);
                 Optional<Joined> body = this.joinedOf.get(key: s.body);
                 match (body) {
                     case Some(value: m): { this.backend.removeShape(body: m.id, shape: s.id); }
@@ -321,6 +339,7 @@ type resource Physics<B: PhysicsBackend<B>> {
         match (added) {
             case Ok(value: id): {
                 this.joinedOf.put(key: who, value: Joined.of(id: id, motion: Optional::None, cuts: 0, at: at, turn: turn));
+                this.bodyEntity.put(key: id.raw(), value: who);
                 this.keepLayer(who: who, collisionLayer: collisionLayer);
                 return Result::Ok(value: Unit::Unit);
             }
@@ -345,6 +364,7 @@ type resource Physics<B: PhysicsBackend<B>> {
         match (added) {
             case Ok(value: id): {
                 this.joinedOf.put(key: who, value: Joined.of(id: id, motion: Optional::Some(value: body.motion), cuts: cuts, at: at, turn: turn));
+                this.bodyEntity.put(key: id.raw(), value: who);
                 this.keepLayer(who: who, collisionLayer: collisionLayer);
                 return Result::Ok(value: Unit::Unit);
             }
@@ -356,7 +376,10 @@ type resource Physics<B: PhysicsBackend<B>> {
     public fn void removeBody(Handle who) {
         Optional<Joined> gone = this.joinedOf.remove(key: who);
         match (gone) {
-            case Some(value: m): { this.backend.removeBody(body: m.id); }
+            case Some(value: m): {
+                this.backend.removeBody(body: m.id);
+                this.forgetBody(id: m.id);
+            }
             case None: { }
         };
         DynamicArray<Handle> orphans = DynamicArray.empty();
@@ -364,7 +387,10 @@ type resource Physics<B: PhysicsBackend<B>> {
             Part p = this.partOf.getRef(key: shape);
             if (p.body.equals(other: who)) { orphans.add(item: shape); }
         }
-        foreach (Handle shape in orphans) { Optional<Part> forgotten = this.partOf.remove(key: shape); }
+        foreach (Handle shape in orphans) {
+            this.forgetShape(id: this.partOf.getRef(key: shape).id);
+            Optional<Part> forgotten = this.partOf.remove(key: shape);
+        }
         this.forgetLayer(who: who);
     }
 
@@ -452,6 +478,7 @@ type resource Physics<B: PhysicsBackend<B>> {
         match (added) {
             case Ok(value: id): {
                 this.characterOf.put(key: who, value: Kept.of(id: id, cuts: transform.cuts()));
+                this.characterEntity.put(key: id.raw(), value: who);
                 this.keepLayer(who: who, collisionLayer: collisionLayer);
                 return Result::Ok(value: Unit::Unit);
             }
@@ -463,7 +490,10 @@ type resource Physics<B: PhysicsBackend<B>> {
     public fn void removeCharacter(Handle who) {
         Optional<Kept> gone = this.characterOf.remove(key: who);
         match (gone) {
-            case Some(value: k): { this.backend.removeCharacter(character: k.id); }
+            case Some(value: k): {
+                this.backend.removeCharacter(character: k.id);
+                Optional<Handle> forgotten = this.characterEntity.remove(key: k.id.raw());
+            }
             case None: { }
         };
         this.forgetLayer(who: who);
@@ -530,15 +560,109 @@ type resource Physics<B: PhysicsBackend<B>> {
     // Advances the bodies by `dt` seconds.
     public fn void step(float32 dt) { this.backend.step(dt: dt); }
 
+    fn void forgetBody(BodyId id) { Optional<Handle> gone = this.bodyEntity.remove(key: id.raw()); }
+    fn void forgetShape(ShapeId id) { Optional<Handle> gone = this.shapeEntity.remove(key: id.raw()); }
+
+    // Makes what changed since the last step ready for the rays that follow: the generated world calls it at the start of
+    // each phase a processor casts in.
+    public fn void readyRays() { this.backend.readyRays(); }
+
+    // The nearest thing met by a ray from `from`'s position along `direction` for `range` metres, cast as the collision
+    // layer `layer`, or none (`kyoten::world::RayQuery`, which the generated world makes of this, handing it `grid` and
+    // `parents`, a read of each child's parent). Its hit is in `from`'s zone.
+    // - The body `ignoring` is, or is a shape of, and its character are passed from the start; anything met below it, found
+    //   by its parents, is passed as it is met, and the ray cast again, so a chain of hit boxes costs a cast for each in the
+    //   way and nothing is kept beside a body for it.
+    // - A collision layer the matrix does not hold is a number of the program's own, never a record's, and traps.
+    public const fn Optional<RayHit> closest(const ref ZoneGrid grid, const ref CurrentValue<ChildOf> parents, const ref WorldPlace from,
+                                             F32Vec3 direction, float32 range, CollisionLayerId layer, Handle ignoring) {
+        CollisionLayer castAs = CollisionLayer.of(number: layer.number());
+        assert(cond: this.collisionMatrix.holds(layer: castAs), msg: "a ray is cast as a collision layer the game's collision matrix does not hold: cast it as one a record named, whose name the loader numbers, never a number of the game's own");
+        float32 length = direction.length();
+        if (!(length > 0.0) || !(range > 0.0)) { return Optional::None; }
+        F32Vec3 start = this.placeInFrame(grid: grid, place: from);
+        F32Vec3 along = direction * (range / length);
+        RayPasses passes = this.passesOf(who: ignoring);
+        while (true) {
+            Optional<RayMet> met = this.backend.castRay(from: start, along: along, collisionLayer: this.collisionMatrix.setOf(layer: castAs),
+                                                        passes: passes);
+            match (met) {
+                case None: { return Optional::None; }
+                case Some(value: m): {
+                    Handle collider = this.colliderOf(target: m.target);
+                    Handle body = this.bodyEntityOf(target: m.target);
+                    if (!isBelow(parents: parents, who: collider, top: ignoring)) {
+                        WorldPlace at = WorldPlace.of(zone: from.zone(), part: F32Mat3.identity(),
+                                                      offset: this.inZone(grid: grid, zone: from.zone(), position: m.point));
+                        F32Vec3 normal = m.fraction > 0.0 ? m.normal : direction * (-1.0 / length);
+                        return Optional::Some(value: RayHit.of(collider: collider, body: body, at: at, normal: normal,
+                                                               distance: m.fraction * range));
+                    }
+                    match (m.target) {
+                        case Body(body: b): { passes.addBody(body: b); }
+                        case Shape(body: b, shape: s): { passes.addBody(body: b); }
+                        case Character(character: c): { passes.addCharacter(character: c); }
+                    };
+                }
+            };
+        }
+    }
+
+    // What a ray ignoring `who` passes from its start: its body, or the one its collider is a shape of, and its character.
+    const fn RayPasses passesOf(Handle who) {
+        RayPasses passes = RayPasses.none();
+        if (this.bodyOf.contains(key: who)) { passes.addBody(body: this.bodyOf.getRef(key: who)); }
+        if (this.joinedOf.contains(key: who)) {
+            passes.addBody(body: this.joinedOf.getRef(key: who).id);
+        } else if (this.partOf.contains(key: who)) {
+            passes.addBody(body: this.joinedOf.getRef(key: this.partOf.getRef(key: who).body).id);
+        }
+        if (this.characterOf.contains(key: who)) { passes.addCharacter(character: this.characterOf.getRef(key: who).id); }
+        return passes;
+    }
+
+    // The entity whose collider `target` is, or whose character it is.
+    const fn Handle colliderOf(const ref RayTarget target) {
+        return match (target) {
+            case Body(body: b): this.bodyEntity.getRef(key: b.raw());
+            case Shape(body: b, shape: s): this.shapeEntity.getRef(key: s.raw());
+            case Character(character: c): this.characterEntity.getRef(key: c.raw());
+        };
+    }
+
+    // The entity whose body `target` is, or is a shape of, or whose character it is.
+    const fn Handle bodyEntityOf(const ref RayTarget target) {
+        return match (target) {
+            case Body(body: b): this.bodyEntity.getRef(key: b.raw());
+            case Shape(body: b, shape: s): this.bodyEntity.getRef(key: b.raw());
+            case Character(character: c): this.characterEntity.getRef(key: c.raw());
+        };
+    }
+
     // How many bodies, of any kind, shapes that joined a body, and characters it keeps for entities.
-    public const fn isize bodies() { return this.bodyOf.length() + this.joinedOf.length(); }
-    public const fn isize shapes() { return this.partOf.length(); }
+    public const fn isize bodies() { return this.bodyEntity.length(); }
+    public const fn isize shapes() { return this.shapeEntity.length(); }
     // The hulls and triangle meshes made, each shared by every collider of its mesh.
     public const fn isize sharedShapes() { return this.sharedOf.length(); }
-    public const fn isize characters() { return this.characterOf.length(); }
+    public const fn isize characters() { return this.characterEntity.length(); }
 
     // Its backend, read: a test's fake says what it was asked.
     public const fn const ref B solver() { return this.backend; }
+}
+
+// Whether `who` is `top` or hangs below it, by each child's parent.
+fn bool isBelow(const ref CurrentValue<ChildOf> parents, Handle who, Handle top) {
+    if (top.equals(other: Handle.none())) { return false; }
+    Handle at = who;
+    while (!at.equals(other: top)) {
+        Found<ChildOf> link = parents.get(of: at);
+        match (link) {
+            case Here(value: l): { at = l.parent(); }
+            case Gone: { return false; }
+            case Unloaded: { return false; }
+        };
+    }
+    return true;
 }
 
 // The turn from a body's rotation to its transform's. A body is turned by its place's nearest rotation, which reads a

@@ -30,6 +30,10 @@
 //   Rapier's `KinematicCharacterController.move_shape`, Havok's character proxy), and placed at once
 //   (`PxController.setPosition`, Rapier's position being the caller's, Havok's `setPosition`);
 // - a step of a given length (`PxScene.simulate`, `PhysicsPipeline.step`, `hknpWorld.stepSync`);
+// - the nearest thing a ray meets, of the collision layers it is asked for, but for the bodies it is told to pass, and
+//   which shape of a body it was (PhysX's `PxScene::raycast`, its hit an actor and a shape; Rapier's `cast_ray`, its hit a
+//   collider; Jolt's `CastRay`, its hit a body and a sub shape; Havok's not read), what changed since the last step made
+//   ready for it first (PhysX's `flushQueryUpdates`; physics.md § Decided, 2026-12-31, question 65);
 // - each body and character made in a collision layer, and moved to another (PhysX's filter data on a shape,
 //   `setSimulationFilterData`; Rapier's `InteractionGroups` and `set_collision_groups`; Havok's collision filter info
 //   on a body; Jolt's object layer and `SetObjectLayer`). A backend is handed the collision layer's pair, the collision
@@ -39,9 +43,9 @@
 //
 // Positions are in the physics world's frame, metres from its centre zone's centre; `Physics<B>` carries them across.
 
-import { std::math::F32Vec3, std::math::F32Quat, std::collections::ConstView, Character, ColliderShape, CharacterGround, MotionType, CollisionLayerSet };
+import { std::math::F32Vec3, std::math::F32Quat, std::collections::ConstView, std::collections::DynamicArray, Character, ColliderShape, CharacterGround, MotionType, CollisionLayerSet };
 
-export { PhysicsSettings, PhysicsRefused, BodyId, ShapeId, CharacterId, SharedShapeId, BodyShape, BodyState, CharacterMoved, PhysicsBackend };
+export { PhysicsSettings, PhysicsRefused, BodyId, ShapeId, CharacterId, SharedShapeId, BodyShape, BodyState, CharacterMoved, RayPasses, RayTarget, RayMet, PhysicsBackend };
 
 // What a physics world is made from, which the world record's `Physics` entry lays its values over. The capacities
 // are what a backend with fixed pools, as Jolt's are, holds at most, and what one that grows reserves: Jolt's defaults.
@@ -188,6 +192,39 @@ type value CharacterMoved {
     }
 }
 
+// The bodies and characters a ray passes through.
+type resource RayPasses {
+    DynamicArray<BodyId> bodyList = DynamicArray.empty();
+    DynamicArray<CharacterId> characterList = DynamicArray.empty();
+
+    public ctor none() { }
+
+    public fn void addBody(BodyId body) { this.bodyList.add(item: body); }
+    public fn void addCharacter(CharacterId character) { this.characterList.add(item: character); }
+
+    public const fn const ref DynamicArray<BodyId> bodies() { return this.bodyList; }
+    public const fn const ref DynamicArray<CharacterId> characters() { return this.characterList; }
+}
+
+// What a ray met: a static body made of one shape, a shape given to a body, or a character, by its own body.
+type enum RayTarget { Body(BodyId body), Shape(BodyId body, ShapeId shape), Character(CharacterId character) }
+
+// The nearest thing a ray met: what, how far along the ray, 0 at its start and 1 at its end, where, in the physics world's
+// frame, and the way the surface faces there, unread for a ray that started inside, at 0.
+type value RayMet {
+    public RayTarget target;
+    public float32 fraction;
+    public F32Vec3 point;
+    public F32Vec3 normal;
+
+    public ctor of(RayTarget target, float32 fraction, F32Vec3 point, F32Vec3 normal) {
+        this.target = target;
+        this.fraction = fraction;
+        this.point = point;
+        this.normal = normal;
+    }
+}
+
 type contract PhysicsBackend<T is This> for resource {
     // Made from `settings`, or refused: a capacity it cannot hold.
     ctor Result<T, PhysicsRefused> make(PhysicsSettings settings);
@@ -252,4 +289,13 @@ type contract PhysicsBackend<T is This> for resource {
 
     // Advances the bodies by `dt` seconds.
     fn void step(float32 dt);
+
+    // Makes ready for rays what changed since the last step: each shape given to a body or taken from it is there to be
+    // met, or gone. Called before the first ray after a change, and cheap when nothing did.
+    fn void readyRays();
+    // The nearest thing a ray from `from` along `along`, as long as it, meets, of the bodies and solid characters in the
+    // collision layers `collisionLayer` meets, but for those in `passes`; or none. A box, a hull and a character are solid,
+    // met at once from inside, and a triangle is met from its front.
+    const fn Optional<RayMet> castRay(F32Vec3 from, F32Vec3 along, const ref CollisionLayerSet collisionLayer,
+                                      const ref RayPasses passes);
 }

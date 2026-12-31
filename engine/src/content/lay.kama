@@ -8,10 +8,10 @@
 import { std::memory::Owned, std::collections::DynamicArray, std::serialization::text::json::JsonValue,
          std::serialization::text::json::JsonDeserializer, std::serialization::text::json::serializeJsonBuffer,
          std::serialization::text::json::deserializeJsonBuffer, std::collections::OrderedMap, kyoten::frame::Handle,
-         kyoten::frame::Asset, kyoten::frame::Bytes, kyoten::frame::MeshShape, kyoten::frame::SoundId, Subtree, LoadRefusals,
-         listed, assetPathRefusal };
+         kyoten::frame::Asset, kyoten::frame::Bytes, kyoten::frame::MeshShape, kyoten::frame::SoundId,
+         kyoten::frame::CollisionLayerId, Subtree, LoadRefusals, listed, assetPathRefusal };
 
-export { layOver, readWhole, mergeTree, readTree, mergeText, subtreeText, liftPath, liftName, liftAsset, refuseUnread, liftSound, LiftedName,
+export { layOver, readWhole, mergeTree, readTree, mergeText, subtreeText, liftPath, liftName, liftAsset, refuseUnread, liftSound, liftCollisionLayer, LiftedName,
          targetOf, pick, LiftedSource, liftMeshSource, liftColliderMesh, without };
 
 // A value written as JSON text, to quote it in a refusal. Never on the read path.
@@ -107,6 +107,13 @@ fn JsonValue noFileTree() {
 fn JsonValue noSoundTree() {
     SoundId none = SoundId.none();
     Result<string, Owned<Error>> written = serializeJsonBuffer(v: none);
+    return treeOfText(text: match (give written) { case Ok(value: s): give s; case Err(error: e): "null"; });
+}
+
+// What is laid in place of a `CollisionLayerId`'s name: `Default`'s number.
+fn JsonValue defaultLayerTree() {
+    CollisionLayerId first = CollisionLayerId.make();
+    Result<string, Owned<Error>> written = serializeJsonBuffer(v: first);
     return treeOfText(text: match (give written) { case Ok(value: s): give s; case Err(error: e): "null"; });
 }
 
@@ -319,8 +326,19 @@ unsafe fn LiftedName liftSound(ref DynamicArray<Subtree> trees, const ref string
                      other: " holds a sound, written as its name in the records' `sounds`, and it is ", no: no);
 }
 
-// `liftAsset` and `liftSound`'s own: `left` is what is laid in a lifted string's place, `path` whether it is a path, held to
-// `assetPathRefusal`, and `empty` and `other` what a refusal says of an empty one and of a value that is no string.
+// A `CollisionLayerId` field's name lifted out of a component's trees the same way (physics.md § Decided, 2026-12-31,
+// question 66): the name of a collision layer of the root records' `collisionMatrix`, which the generated loader turns into
+// its number there. Each tree is laid setting `Default`'s, the number a field no layer sets holds.
+unsafe fn LiftedName liftCollisionLayer(ref DynamicArray<Subtree> trees, const ref string key, const ref string component,
+                                        bool whole, ref LoadRefusals no) {
+    return liftNamed(trees: trees, key: key, component: component, whole: whole, left: defaultLayerTree(), path: false,
+                     empty: " is an empty name, which names no collision layer: write one of the root records' `collisionMatrix`, or leave the field out for `Default`",
+                     other: " holds a collision layer, written as its name in the root records' `collisionMatrix`, and it is ", no: no);
+}
+
+// `liftAsset`, `liftSound` and `liftCollisionLayer`'s own: `left` is what is laid in a lifted string's place, `path` whether
+// it is a path, held to `assetPathRefusal`, and `empty` and `other` what a refusal says of an empty one and of a value that
+// is no string.
 unsafe fn LiftedName liftNamed(ref DynamicArray<Subtree> trees, const ref string key, const ref string component, bool whole,
                                JsonValue left, bool path, string empty, string other, ref LoadRefusals no) {
     LiftedName lifted = LiftedName.none();
