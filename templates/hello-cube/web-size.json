@@ -630,6 +630,15 @@
       "js": 22464,
       "code": 458573,
       "why": "4,058 B more, 3,950 of the wasm and 108 of the JS, on @kama/graphics 2d332e1 and @kama/gpu 0.1.2 (069f1a9): a program can ask what each pass of a frame took the GPU, off until it asks (docs/design/rendering.md § Decided, 2026-12-31). In @kama/graphics' own cube 4,032 B, 800 of them @kama/gpu's query sets, indirect draws and render bundles and 3,232 the times; it is in every program that draws, as a program turns it on as it runs"
+    },
+    {
+      "date": "2026-12-31",
+      "kama": "0.9.1232+g94f35abb",
+      "emcc": "7.0.4",
+      "wasm": 436195,
+      "js": 22464,
+      "code": 458659,
+      "why": "86 B more, all of it the wasm's, on the engine of 2026-12-31 (kyoten's docs/design/input.md and physics.md § Decided of that day). Before brotli the wasm is 70 B longer, all of it in one function: the click that takes the cursor's lock presses nothing, a test each press of a mouse button takes, in every game. 139 bytes more differ in 26 other functions, each the same size: lines that traps name, moved by that test, and by the reader of a collision layer's name in a component's field. Read so on kyoten's 5ddc097, before @kama/graphics 2d332e1, where brotli packed the two together 426 B worse: the same change, packed otherwise. Nothing of the ray is in it, since the game has no physics. That base measured its own record here to the byte."
     }
   ]
 }
