@@ -63,6 +63,9 @@
 //   natively. Each presses the actions bound to it for one step, at its moment, and moves no scheme. An entry naming one
 //   takes no filter, threshold or gesture, and none is held by a chord or a sequence: `"pause": { "keyboard":
 //   "Escape", "gamepad": ["Start", "Lost"], "mouse": "Unlocked" }` and Update sees `pause`, never a device.
+// - **The click that takes the cursor's lock does nothing else** (design/input.md § Decided, 2026-12-31): while the game
+//   asks `Locked` and the window does not hold the cursor, a mouse button's press moves no control, since a page locks
+//   the cursor only at a click, and that click is not a shot. A game that shows a menu asks `Normal`, and its clicks press.
 // - **Player 1's active scheme** (the second part's question 1) is the kind of device that last drove them: a key or a
 //   mouse button pressed or the mouse moved is `KeyboardMouse`; the locked pad's button pressed, a trigger past
 //   `PressedAt` or a stick past half its travel is `Gamepad`, so drift cannot switch it; the locked pad gone, back to
@@ -1018,6 +1021,10 @@ type resource Binder implements InputSource {
             }
         };
         bool on = s.value >= Gamepad::PressedAt;
+        if (on && s.device == Device::Mouse && !this.cursorLocked && this.modeAt(t: s.at) == CursorMode::Locked) {
+            this.schemeNow = Scheme::KeyboardMouse;
+            return;
+        }
         if (s.device == Device::Gamepad) {
             if (this.lockSlot == NO_PAD && on) { this.lockSlot = s.slot; }
             if (s.slot != this.lockSlot) { return; }

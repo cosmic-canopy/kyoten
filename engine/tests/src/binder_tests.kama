@@ -593,6 +593,49 @@ fn void padLockCases(ref Tally t) {
     expectStep(t: t, b: held, step: 1, until: 700 * MS, name: "binder: a hold whose time passed before the let-go fires before it lets go", want: "HP-");
 }
 
+// The click that takes the cursor's lock (design/input.md § Decided, 2026-12-31): while the game asks `Locked` and the
+// window does not hold the cursor, a mouse button's press does nothing else, however long it is held; once held, and for a
+// game that asks no lock, a press is a press, and a key's always is.
+fn void lockingClickCases(ref Tally t) {
+    Binder b = binderFor(json: "{ \"faster\": { \"mouse\": \"Left\", \"keyboard\": \"ArrowUp\" } }");
+    hand(b: b, s: mouseLeft(down: true, at: 10));
+    hand(b: b, s: mouseLeft(down: false, at: 110));
+    expectStep(t: t, b: b, step: 0, until: 100, name: "locking click: with no lock asked, a click presses", want: "HP-");
+    expectStep(t: t, b: b, step: 1, until: 200, name: "locking click: and lets go", want: "--R");
+    b.cursor(player: 1, mode: CursorMode::Locked, at: 200);
+    hand(b: b, s: mouseLeft(down: true, at: 210));
+    hand(b: b, s: Sample.cursorLock(locked: true, at: 220));
+    expectStep(t: t, b: b, step: 2, until: 300, name: "locking click: with `Locked` asked and the cursor not yet held, the click presses nothing", want: "---");
+    expectStep(t: t, b: b, step: 3, until: 400, name: "locking click: nor held on, once the window holds the cursor", want: "---");
+    hand(b: b, s: mouseLeft(down: false, at: 410));
+    expectStep(t: t, b: b, step: 4, until: 500, name: "locking click: nor let go", want: "---");
+    hand(b: b, s: mouseLeft(down: true, at: 510));
+    expectStep(t: t, b: b, step: 5, until: 600, name: "locking click: the next click presses", want: "HP-");
+    hand(b: b, s: Sample.cursorLock(locked: false, at: 610));
+    expectStep(t: t, b: b, step: 6, until: 700, name: "locking click: a button held as the lock is lost stays held", want: "H--");
+    hand(b: b, s: mouseLeft(down: false, at: 710));
+    expectStep(t: t, b: b, step: 7, until: 800, name: "locking click: until it is let go", want: "--R");
+    hand(b: b, s: key(control: 82, down: true, at: 810));
+    expectStep(t: t, b: b, step: 8, until: 900, name: "locking click: a key presses whether the cursor is held or not", want: "HP-");
+    hand(b: b, s: key(control: 82, down: false, at: 910));
+    b.cursor(player: 1, mode: CursorMode::Normal, at: 1000);
+    expectStep(t: t, b: b, step: 9, until: 1000, name: "locking click: and lets go", want: "--R");
+    hand(b: b, s: mouseLeft(down: true, at: 1010));
+    expectStep(t: t, b: b, step: 10, until: 1100, name: "locking click: the lock no longer asked, as in a menu, a click presses", want: "HP-");
+
+    // A value read from the button is at rest too.
+    Binder v = binderFor(json: "{ \"faster\": { \"keyboard\": \"ArrowUp\" }, \"throttle\": { \"mouse\": { \"positive\": \"Left\", \"negative\": \"Right\" } } }");
+    v.cursor(player: 1, mode: CursorMode::Locked, at: 5);
+    hand(b: v, s: mouseLeft(down: true, at: 10));
+    float32 resting = throttleAt(b: v, step: 0, until: 100);
+    t.verdict(name: "locking click: a value the button makes stays at rest", why: resting == 0.0 ? "" : "got ${resting}");
+}
+
+// The mouse's left button, 0 by the W3C's numbers.
+fn Sample mouseLeft(bool down, int64 at) {
+    return Sample.make(device: Device::Mouse, slot: 0, control: 0, value: down ? 1.0 : 0.0, at: at);
+}
+
 // The notices (design/input.md § Decided, 2026-11-26, the sixth part's question 4): `"Lost"` presses for one step when
 // player 1's locked pad disconnects, and `"Unlocked"` when the cursor's lock is let go while the game asks `Locked`, each
 // at its moment; neither for another pad's disconnect, a pad the game let go of, the game's own release, a lock let go
@@ -2477,6 +2520,7 @@ fn void binderTests(ref Tally t) {
     padCases(t: t);
     padLockCases(t: t);
     noticeCases(t: t);
+    lockingClickCases(t: t);
     noticeRefusalCases(t: t);
     playerCases(t: t);
     cursorCases(t: t);

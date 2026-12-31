@@ -1122,3 +1122,21 @@ WIN-11, and a pad's sensors, WIN-22) are KYR-54's later parts.
     21,901) and 348,734 B the commit before, on kama 0.9.1085 and emcc 7.0.3, recorded in its `web-size.json` with
     this reason. The gate's ratchet found it, red on that line alone at the tip of four commits gated together: the
     record had not been measured again when the option entered the platform module.
+- **2026-12-31, settled while building fps's gun and reported, for the owner to object to: the click that takes the
+  cursor's lock does nothing else** (the 113th session). While the game asks `Locked` and the window does not hold the
+  cursor, a mouse button's press moves no control, however long it is held; the next press is a press.
+  - *The problem:* a browser locks the cursor only at a click, and the binder gave that click to the game's actions too, so a
+    player's first click on the page, and the one after each Escape, would have fired the gun.
+  - **It is the engine's, for every game,** since every game that locks the cursor has it. The game knows no lock: its Update
+    sees `fire`, never a device. Unreal's viewport answers it in the engine too: `CapturePermanently` consumes the click
+    that takes the capture, and `CapturePermanently_IncludingInitialMouseDown`, its default, hands it on. Unity hands it on, and
+    a game reads `Cursor.lockState`.
+  - **A menu's clicks still press:** a game that shows one asks `Normal`, as question 2 of 2026-11-26 has it. A key and a pad
+    press whether the cursor is held or not.
+  - **A scripted run says what its window does:** `--input` presses a mouse button for a game that asks `Locked` only once the
+    script has said `mouse.Locked=1`.
+  - *Set aside:* (B) the lock's state handed to Update, for each game to check: each one that forgets has the bug, and a
+    replay would carry the window's state; and (C) an option on `Cursor` for a game that wants that click: none is known,
+    and a game that starts at a click asks `Normal` until it.
+  - **Held by** twelve cases of the binder's (`binder_tests.kama`, "locking click: …"), four of them red before the
+    change, and by one of fps's own.
