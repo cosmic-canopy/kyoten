@@ -8995,3 +8995,44 @@ the chat that day.
     - **A bundle is for draws that stay as they are,** made when they change and never each frame.
   - **Found on the way, and fixed:** natively a render pass whose second colour attachment is a depth view ended the program,
     in the published 0.1.1 too.
+- **2026-12-31, the owner: how a program reads what a frame cost the GPU** ("Newest finished frame (Recommended)", "Each
+  pass, in order (Recommended)", and "I assume those are production answers"; GFX-2's third part, its fourth piece, and
+  the first of the track's questions of 2026-12-30). A frame's GPU time is known only some frames after its render, a
+  number of frames nobody promises, so `info()`, which is of the render just made, cannot hold it.
+  1. **The newest frame the GPU has finished, with its render's number,** read at any time. Any number of readers read it,
+     a stats overlay, dynamic resolution and the benchmark at once, and nothing is taken from another, so it needs no
+     limit. Its one weakness is a frame skipped where two finish between two reads. A program that wants a history keeps
+     one, the number saying which are new.
+     - *Set aside:* a history of the last frames, which needs a size, and whose readers each work out what is new; and a
+       request the program waits on, which every reader has to keep going and which still arrives late.
+  2. **Each pass in the order it ran,** its kind and its view, and the frame's total. Two views of a split screen stay
+     apart, and a pass added later is one entry more and no new field.
+     - *Set aside:* one sum a kind, as `memory()` has, which merges the views and changes its type with every new pass.
+  - **The peers,** read at source on 2026-12-31 (`.scratch/peers/gpu-time-2026-12-31/` on the Linux box), beside those of
+    2026-12-30 (the track, "Read for GPU-6"):
+
+    | Who | Reads | Holds |
+    |---|---|---|
+    | PlayCanvas `c76b6ff` | the newest, `frameTime` and `passTimings`, and `renderVersion`, the frame they are of: "usually a few frames behind the device, and not every frame reports" (`gpu-profiler.js:162-173`) | each pass in order, and sums by name |
+    | Godot `b729a56` | the last frame's, a viewport's | one number |
+    | Babylon `5ea8ffc` | a counter each result is added to, one frame measured at a time (`webgpuTimestampQuery.ts:80-104`) | one number, and a counter a render target |
+    | Filament `a1fca7f` | `getFrameInfoHistory(historySize = 1)`, at most `getMaxFrameHistorySize()`, each with its `frameId` (`Renderer.h:92-131`) | one number a frame |
+    | Unity 6.3 | "a set delay of four frames" | one number a frame |
+    | three.js r187 | a promise, `resolveTimestampsAsync` | each pass by name, and the last frame's sum |
+    | Bevy `0c53517` | a store of named diagnostics | each pass by its path |
+  - **Settled with them, for the owner to object to:**
+    - **Off by default,** as in three.js, Godot, Bevy, PlayCanvas and Babylon, and turned on and off at any time, under
+      three.js's name, `trackTimestamp`. Turned off there is no time to read at once, and a frame still on its way never
+      comes back as one, as PlayCanvas drops what an earlier session asked.
+    - **The total is a span, from the first pass's beginning to the last one's end, and never a sum.** PlayCanvas's reason:
+      on tile-based GPUs, "Apple Silicon is one well known example", a pass's vertices run beside the last one's
+      fragments, so a sum "massively overestimates the real frame cost" (`webgpu-query-set.js:119-136`). Unity's is a span
+      too. Three.js adds up.
+    - **An end before its beginning is 0,** as PlayCanvas clamps it: WebGPU says it may happen. **A pass whose two times are
+      both 0 was never written,** and is out of the total: Babylon found that Metal leaves out an empty compute pass and
+      writes neither (`webgpuTimestampQuery.ts:140-142`).
+    - **A renderer that asks for its own GPU asks for timestamps wherever the adapter has them,** so the switch works at any
+      time. Natively that costs a device nothing more: wgpu 29 makes its shader that turns ticks into nanoseconds by the
+      instance's flag and the clock's period, whether or not the device has the feature
+      (`wgpu-core/src/timestamp_normalization/mod.rs`, `TimestampNormalizer::new`). A device without them says so once, as
+      it is turned on, and draws every frame as before.
