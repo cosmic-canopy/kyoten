@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-31, the 112th session's end)
+## Where it stands (2026-12-31, the 113th session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -1490,14 +1490,32 @@ laid out c5:
   own code reads textures. The engine's were run one at a time on a cut-down test program, since runs side by side
   failed cases of their own on a full machine.
 
+**The 113th session** built the FPS demo's first weapon and targets, on a ray any processor may ask of physics.
+- **Four decisions of the owner's,** recorded first, each (A) (2026-12-31): a processor asks for a ray by a direct call,
+  `const ref RayQuery` (physics.md, question 65); a ray is cast as one collision layer, and the game's matrix says what it
+  meets (66); plates that fall, ring and stand again, loose props, a gun in view and a dot for a crosshair until KYR-16
+  (examples.md, 67); and creating and destroying entities comes next, before slice B, as KYR-105 (components.md, 68).
+- **The ray is built** (physics.md, its built entry of 2026-12-31): the contract in the world tier, `Physics<B>` answering
+  it, Jolt's adapter on `@kama/jolt` 0.1.5 (kama-jolt `39a225f`, JOLT-23, a hit names the part it met), and the tool, which
+  schedules it as a read of the physics world. A record names a collision layer in a component's field, `CollisionLayerId`.
+- **fps shoots** (examples.md, its built entry of 2026-12-31), in its own repository.
+- **Settled as it was built, for the owner to object to** (input.md § Decided, 2026-12-31): the click that takes the
+  cursor's lock does nothing else, in every game, as Unreal's `CapturePermanently` has it and Unity does not.
+- **Every hit along a ray** is a row of its own, KYR-106.
+- **Web code:** the hello cube 454,691 B, 109 more, and fps 1,405,589, 37,429 more, of which the ray is under a tenth by function:
+  most are the tables of three more prefabs, bodies that move, which fps had none of, and the readers of their components.
+- **Checked here before the push,** natively in debug: the engine's 2,386 cases, Jolt's adapter's 90,
+  `kyoten check` on the engine, and the tool's fixtures but nine, which CI runs: 26 of them, 769 cases, fps's 104 of those
+  debug and release. fps's page in both pinned browsers, debug and release, 42 cases; `@kama/jolt`'s 344. None failed.
+- **Its mutations** follow the push: 34 of the engine's, the binder's and the adapter's and 15 of the tool's.
+
 **Next:**
-- **CI is green on all ten jobs, macOS's three among them:** run 52949085481 on `68a266f`, with Neutral and `.siblings` at
-  kama-graphics `d821986`, whose own CI is green. Nothing red waits.
-- **Then fps's first weapon and targets** (KYR-65; design/examples.md § Decided, 2026-12-28): a hitscan weapon fired
-  through an action and resolved in Constraints, and targets that take the hit. Its questions come first, asked of the
-  owner. The one they rest on is `kyoten::physics`' ray query: what a processor writes to ask, which layers a ray meets
-  (physics.md's note of 2026-12-16), and how the hit's entity is handed back, on `@kama/jolt`'s `castRay` and its
-  `QueryFilter.ofLayers`. The others are how a target takes the hit and what the player sees of it.
+- **CI on this session's push,** read first. macOS's part 1 takes about three hours.
+- **Then creating and destroying entities** (KYR-105; components.md § Decided, 2026-12-31): `ref Create<P>` and `ref
+  Destroy`, decided on 2026-11-07 (components question 8) and refused by the tool as not built yet. Its own questions are
+  asked in full first. Bullet marks and sparks for fps's gun are its first use. Then slice B (KYR-12).
+- **`@kama/jolt` 0.1.5 is to publish** from the Mac, at the owner's word; until then physics_jolt's two locks and fps's
+  name no `@kama/jolt`, and the override stands in for it.
 - **Step 15's half in the packages** is the Linux box's (§ The Linux box, its Next): a geometry's bounds, frustum culling on
   the CPU and automatic instancing are built, and `.siblings` names them.
 - **macOS's three parts have each run as the gate is now** (52476675903 on `fdfd0c1`, 2026-12-29): part 1 in 172
@@ -1518,7 +1536,7 @@ laid out c5:
   `children`, `aimed`, `live` and `drawn` under `tools/kyoten/tests/fixtures/`, can go, for their disk space alone:
   the workspace's install passes over a folder with no `kama.json` (tried on 2026-12-27). Delete each one's links in
   `.kama/deps` first, since they lead to the engine and the packages.
-- **`@kama/jolt` 0.1.4 is published** (2026-12-30), and physics_jolt's locks name it.
+- **`@kama/jolt` 0.1.4 is published** (2026-12-30).
 - **`@kama/jolt` 0.1.2 is published** (kama-jolt `4476420`, its tag `v0.1.2`, docs alone past `a897e0c`, which
   `.siblings` records), with `Shape.scaled`; physics_jolt's two locks and fps's name it (2026-12-27).
 - **kyoten's pin stays 0.9.1232 until KR-532's arc ends,** then moves once past all of it: on kama's `dev` at 0.9.1323
