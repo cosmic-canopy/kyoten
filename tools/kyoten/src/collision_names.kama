@@ -1,19 +1,21 @@
 // A collision layer as records write it, `"CollisionLayer": { "name": "Enemy" }` (physics.md § Decided, 2026-12-17,
 // questions 35 and 36): a name the component does not hold, which the loader resolves against the game's collision
-// matrix, the root records' `collisionMatrix`, as it lays each prefab and placement. The build reads each name as the
+// matrix, the root records' `collisionMatrix`, as it lays each prefab and placement. A component's own `CollisionLayerId`
+// field names one the same way, `"Weapon": { "layer": "Shot" }` (2026-12-31, question 66). The build reads each name as the
 // loader will, through kyoten::content's `liftName` and the matrix's own `layerNamed`, so the two refuse in the same
 // words, variants and content layers applied: a name that is not a string, an empty one, and one naming no collision
 // layer of the game's.
 
 import { std::collections::DynamicArray, std::collections::SortedMap, std::io::IoError, std::memory::Owned,
          std::fs::exists, kyoten::content::LoadRefusals, kyoten::content::Subtree, kyoten::content::Placement,
-         kyoten::content::liftName, kyoten::content::LiftedName, kyoten::content::subjectOf,
+         kyoten::content::liftName, kyoten::content::liftCollisionLayer, kyoten::content::LiftedName, kyoten::content::subjectOf,
          kyoten::content::ContentSource, kyoten::content::FolderSource, kyoten::content::LayerStack,
          kyoten::content::Content, kyoten::content::readScene, kyoten::physics::CollisionMatrix,
-         kyoten::physics::CollisionLayer, Manifest, Records, Index, Refusals, Family, Component, spellingsOf, shownName,
+         kyoten::physics::CollisionLayer, Manifest, Records, Index, HandleField, Schedule, Refusals, Family, Component, spellingsOf, shownName,
          kyoten::content::isPlacedModel, addOnce, rootRecordsFile, heldAs, colliderPath, bodyIn, bodyKindOf, bodyAbove };
 
-export { collisionLayerPath, collisionLayerKey, holdsCollisionLayer, checkCollisionLayers, checkPlacedCollisionLayers,
+export { collisionLayerPath, collisionLayerKey, holdsCollisionLayer, publicLayers, checkCollisionLayers, checkPlacedCollisionLayers,
+         refuseWorldLayers,
          collisionListing };
 
 // The component a record names its collision layer in.
@@ -22,12 +24,43 @@ fn string collisionLayerPath() { return "kyoten::physics::CollisionLayer"; }
 // The key it writes the name under, which the component does not hold.
 fn string collisionLayerKey() { return "name"; }
 
-// Whether a family holds a collision layer, whose name its prefab and placement functions resolve.
-fn bool holdsCollisionLayer(const ref Family f) {
+// How many `CollisionLayerId` fields of a component the loader sets: the public ones its serialization reads, since a
+// private one is refused at build.
+fn isize publicLayers(const ref Component c, const ref Index idx) {
+    isize n = 0;
+    foreach (const ref HandleField h in idx.layersAt(path: c.path()).iterConst()) { if (h.isPublic()) { n = n + 1; } }
+    return n;
+}
+
+// Whether a family holds a collision layer, or a component naming one, whose name its prefab and placement functions
+// resolve.
+fn bool holdsCollisionLayer(const ref Family f, const ref Index idx) {
     foreach (const ref Component c in f.components().iterConst()) {
-        if (c.path() == collisionLayerPath()) { return true; }
+        if (c.path() == collisionLayerPath() || publicLayers(c: c, idx: idx) > 0) { return true; }
     }
     return false;
+}
+
+// Whether `f` is a field the loader sets: public. One that is not is refused once, naming its file.
+fn bool layerSettable(const ref HandleField f, const ref string shown, ref SortedMap<string, bool> said, ref Refusals no) {
+    if (f.isPublic()) { return true; }
+    string line = f.file() + ": `" + shown + "`'s `" + f.name()
+        + "` is a `CollisionLayerId` its serialization reads, which a record writes as a collision layer's name and the loader sets: make it `public`, or `@skip` it to keep it out of records";
+    if (!said.contains(key: line)) {
+        said.put(key: copy line, value: true);
+        no.addLine(line: line);
+    }
+    return false;
+}
+
+// A world component naming a collision layer in a field is refused: nothing sets it from the world record yet.
+fn void refuseWorldLayers(const ref Index idx, const ref Schedule s, ref Refusals no) {
+    foreach (const ref string w in s.worldComponents().iterConst()) {
+        foreach (const ref HandleField h in idx.layersAt(path: w).iterConst()) {
+            no.add(where: h.file(), what: "world component `" + w + "`'s `" + h.name()
+                                          + "` is a `CollisionLayerId`, and a world component naming a collision layer is not built yet: name it on an entity's component, or `@skip` it");
+        }
+    }
 }
 
 // `lifted` resolved against `matrix` as the generated loader resolves it, a name naming no collision layer refused in
@@ -46,8 +79,21 @@ unsafe fn void checkCollisionLayers(const ref Records r, const ref Index idx, co
     SortedMap<string, bool> said = SortedMap.empty();
     foreach (const ref Family f in families.iterConst()) {
         foreach (const ref Component c in f.components().iterConst()) {
-            if (c.path() != collisionLayerPath()) { continue; }
             string shown = shownName(c: c, idx: idx);
+            foreach (const ref HandleField h in idx.layersAt(path: c.path()).iterConst()) {
+                if (!layerSettable(f: h, shown: shown, said: said, no: no)) { continue; }
+                DynamicArray<string> keys = spellingsOf(c: c, idx: idx);
+                foreach (const ref string e in f.members().iterConst()) {
+                    LoadRefusals quiet = LoadRefusals.make();
+                    DynamicArray<Subtree> trees = r.content().subtreesOf(prefab: e, spellings: keys, no: quiet);
+                    LoadRefusals found = LoadRefusals.make();
+                    LiftedName lifted = liftCollisionLayer(trees: trees, key: h.key(), component: shown,
+                                                           whole: !idx.defaultAt(path: c.path()), no: found);
+                    resolveNamed(lifted: lifted, matrix: r.collisionMatrix(), found: found);
+                    addOnce(found: found, said: said, no: no);
+                }
+            }
+            if (c.path() != collisionLayerPath()) { continue; }
             DynamicArray<string> spellings = spellingsOf(c: c, idx: idx);
             // A shape of a body below it is in its body's collision layer (physics.md § Decided, 2026-12-18, settled with
             // questions 37 and 38), so one naming its own is refused, naming its body.
@@ -75,8 +121,14 @@ unsafe fn void checkCollisionLayers(const ref Records r, const ref Index idx, co
 unsafe fn void checkPlacedCollisionLayers(const ref Placement p, const ref Family f, const ref Records r,
                                           const ref Index idx, ref LoadRefusals found) {
     foreach (const ref Component c in f.components().iterConst()) {
-        if (c.path() != collisionLayerPath()) { continue; }
         DynamicArray<string> spellings = spellingsOf(c: c, idx: idx);
+        foreach (const ref HandleField h in idx.layersAt(path: c.path()).iterConst()) {
+            if (!h.isPublic()) { continue; }
+            DynamicArray<Subtree> own = p.subtreesOf(spellings: spellings);
+            LiftedName layer = liftCollisionLayer(trees: own, key: h.key(), component: shownName(c: c, idx: idx), whole: false, no: found);
+            resolveNamed(lifted: layer, matrix: r.collisionMatrix(), found: found);
+        }
+        if (c.path() != collisionLayerPath()) { continue; }
         DynamicArray<Subtree> trees = p.subtreesOf(spellings: spellings);
         LiftedName lifted = liftName(trees: trees, key: collisionLayerKey(), component: shownName(c: c, idx: idx),
                                      no: found);

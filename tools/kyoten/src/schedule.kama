@@ -37,7 +37,7 @@ import { kyoten::records::Phase, kyoten::records::Store, kyoten::records::Blend,
          kyoten::records::ProcessorGroupRecord, kyoten::records::ComponentRecord, kyoten::frame::Rate,
          std::collections::DynamicArray, std::collections::SortedMap, Records, CodeFile, Index, FunctionEntry,
          ParamEntry, CtorEntry, FieldEntry, Family, Component, AssetField, Refusals, Manifest, Dependency, Kama,
-         readManifest, libraryAdditive, inModule, lastOf, moduleOfPath, rootRecordsFile,
+         readManifest, libraryAdditive, inModule, lastOf, moduleOfPath, rootRecordsFile, physicsWorldPath,
          transformInterface, worldTransform, relativeTransform, isTransformKind, heldAs, childOf, colliderPath, bodyPath, staticBodyPath,
          bodyIn, bodyKindOf, bodyAbove, motionOf, familyFile, familySubject, kyoten::content::subjectOf, kyoten::content::parentOf, familiesFor };
 
@@ -49,7 +49,7 @@ export { Access, Param, Processor, HookOn, Hook, Group, Schedule, buildSchedule,
 // `SendTo` a queue of sends of a component to other entities, `ref SendValue<C>`, each with its path C's; `AssetStore` a
 // kind's store, `const ref Assets<K>`, with its path K's (content-delivery-tool.md § Decided, 2026-12-20); and `AskSound`
 // the queue a sound is asked for through, `ref PlaySound` (audio.md § Decided, 2026-12-28).
-type enum Access { TableComponent, WorldComponent, EntityHandle, StepTime, Grid, LiveRead, SendTo, AssetStore, LoadingState, AskSound }
+type enum Access { TableComponent, WorldComponent, EntityHandle, StepTime, Grid, LiveRead, SendTo, AssetStore, LoadingState, AskSound, AskRay }
 
 type resource Param {
     string paramName = "";
@@ -123,6 +123,12 @@ type resource Processor {
     // Whether it asks for sounds, through a `ref PlaySound` (audio.md § Decided, 2026-12-28).
     public const fn bool asksForSounds() {
         foreach (const ref Param p in this.paramList.iterConst()) { if (p.access() == Access::AskSound) { return true; } }
+        return false;
+    }
+
+    // Whether it asks for rays, through a `const ref RayQuery` (physics.md § Decided, 2026-12-31, question 65).
+    public const fn bool asksForRays() {
+        foreach (const ref Param p in this.paramList.iterConst()) { if (p.access() == Access::AskRay) { return true; } }
         return false;
     }
 
@@ -468,6 +474,18 @@ unsafe fn Optional<Param> classify(const ref ParamEntry p, const ref string game
         no.add(where: file, what: "processor `${label}` takes `${shown}`: a sound is asked for by adding to it: write `ref ${written}`");
         return Optional::None;
     }
+    // A ray asked of the physics world (physics.md § Decided, 2026-12-31, question 65): a read of the world component that
+    // answers it, scheduled as one, so a processor with no order against one that writes the bodies is refused.
+    if (path == "kyoten::world::RayQuery") {
+        string answers = physicsWorldPath();
+        if (unbacked.contains(key: moduleOfPath(path: answers))) {
+            no.add(where: file, what: "processor `${label}` takes `${shown}`, which the physics world answers, `${answers}`, and the game names no backend for it: " + addBackend(world: answers, rootFile: rootFile));
+            return Optional::None;
+        }
+        if (mode == "const ref") { return Optional::Some(value: Param.make(name: copy p.name(), kind: Access::AskRay, writes: false, path: give answers)); }
+        no.add(where: file, what: "processor `${label}` takes `${shown}`: a ray is asked for and changes nothing: write `const ref ${written}`");
+        return Optional::None;
+    }
     // How each tree is loading (content-delivery-tool.md § Decided, 2026-12-21, question 29): a field of the world the
     // loader writes between frames, handed to Output's processors alone to read, as `signature` and `hookOf` hold.
     if (path == "kyoten::frame::Loading") {
@@ -554,8 +572,8 @@ unsafe fn Optional<Param> classify(const ref ParamEntry p, const ref string game
         no.add(where: file, what: "processor `${label}` takes a `${head}` (`${shown}`), which is decided but not built yet: the queues, the read modes and random keys come with their rows");
         return Optional::None;
     }
-    // Another entity's component, read live or sent, written without its import.
-    if (!known && path.isEmpty() && (head == "CurrentValue" || head == "SendValue")) {
+    // Another entity's component, read live or sent, or a ray, written without its import.
+    if (!known && path.isEmpty() && (head == "CurrentValue" || head == "SendValue" || head == "RayQuery")) {
         no.add(where: file, what: "processor `${label}` takes `${shown}`, a type this file neither declares nor imports: import `kyoten::world::${head}`");
         return Optional::None;
     }
@@ -1360,6 +1378,11 @@ unsafe fn void hookOf(const ref string module, const ref string c, HookOn on, co
         // send is delivered there.
         if (params[i].access() == Access::AskSound) {
             no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `ref ${written}`: " + runs + ", where no phase's end takes a sound it asks for: ask for it in a processor");
+            ok = false;
+        }
+        // A body made in the same moment may not be there yet, and one being removed may be gone or not.
+        if (params[i].access() == Access::AskRay) {
+            no.add(where: code, what: "hook `${path}`, `${c}`'s `${event}`, takes `const ref ${written}`: " + runs + ", while the bodies around its row are being made, removed or moved, so what a ray met would be a matter of order: ask for it in a processor");
             ok = false;
         }
         // An add hook runs as its row is made, once each file its tree names is in (content-delivery-tool.md § Decided,

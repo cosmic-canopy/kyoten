@@ -19,7 +19,7 @@
 import { core::println, core::eprintln, std::collections::DynamicArray, std::io::IoError, std::fs::removeDir,
          std::fs::exists, std::fs::canonicalPath, std::fs::removeDirAll, Kama, Manifest, Dependency, Refusals, Records, Index,
          StaticEntry, Family, Kept, Schedule, readRecords,
-         buildIndex, resolveFamilies, checkHandles, checkCollisionLayers, handleTrees, reservingFamilies, buildSchedule, checkSums, refuseMovingColliders, refuseShapelessBodies, refuseDynamicChildren, actionsKama, prefabsStub, prefabsKama, tablesKama, passesKama,
+         buildIndex, resolveFamilies, checkHandles, checkCollisionLayers, refuseWorldLayers, handleTrees, reservingFamilies, buildSchedule, checkSums, refuseMovingColliders, refuseShapelessBodies, refuseDynamicChildren, actionsKama, prefabsStub, prefabsKama, tablesKama, passesKama,
          worldKama, tablesFile, passesFile, worldFile, generatedFiles, checkHeaders, checkFence, checkFlags, checkBehindBackends, writeIfChanged, removeFile, checkZones, loaderKama, loaderFile,
          actionListLines, viewNameLines, worldFieldsOf, moduleOfPath, Component, std::collections::SortedMap, childOf,
          collisionListing, AssetSources, NamedFiles, Manifests, ModelFiles, assetSources, checkAssets, makeManifests, writeManifests,
@@ -151,6 +151,7 @@ unsafe fn bool generate(ref Kama kama, const ref Manifest game, bool list, ref B
         // § Decided, 2026-12-28); any other carries no audio code.
         if (!soundsIn.isEmpty()) { nameSounds(s: schedule, idx: idx, file: soundsIn, no: no); }
         refuseWorldSounds(idx: idx, s: schedule, no: no);
+        refuseWorldLayers(idx: idx, s: schedule, no: no);
         // A web build reads each source's asset manifest where `preloadFiles` packed it with the records
         // (content-delivery-tool.md § Decided, 2026-12-20, question 24), so a game naming a file preloads the folder this
         // generator writes them to.

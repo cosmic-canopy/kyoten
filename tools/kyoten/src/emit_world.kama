@@ -21,7 +21,7 @@
 
 import { std::collections::DynamicArray, std::collections::SortedMap, kyoten::records::Phase, kyoten::content::parentOf, TableRows, Family, Component,
          Schedule, Processor, Group, Param, Access, Index, AssetField, headerLine, typeCase, lastOf, heldAs,
-         worldTransform, childOf, relativeTransform, transformInterface, isTransformKind, colliderPath, soundQueueField,
+         worldTransform, childOf, relativeTransform, transformInterface, isTransformKind, colliderPath, physicsWorldPath, soundQueueField,
          soundFilesField, askedSounds, soundsPass, heardPlace, heardAt, asksIn, soundPassImports, soundWorldImports, soundsKama,
          soundWantLines, wantSoundKama, soundWorldFields, soundsMethod, isRead, texturePath };
 
@@ -822,6 +822,8 @@ fn string hookCallOf(const ref Processor p, const ref Family f, const ref Import
             case LoadingState: "";
             // Refused in a hook, which no phase's end follows.
             case AskSound: "";
+            // Refused in a hook: the bodies around its row are being made or removed.
+            case AskRay: "";
         };
         args = args.isEmpty() ? a.name() + ": " + value : args + ", " + a.name() + ": " + value;
     }
@@ -844,7 +846,16 @@ fn string shownReaderType(const ref string path) { return "ShownCurrent_" + flat
 fn string readerLocal(const ref string path) { return "reader_" + flat(path: path); }
 fn string liveLocal(const ref string path) { return "live_" + flat(path: path); }
 
-// The components a processor of `phase` reads live, by full path, sorted; every phase's when `all`.
+// Whether a processor of `phase` asks for rays; any phase's when `all`.
+fn bool asksForRays(const ref Schedule s, Phase phase, bool all) {
+    foreach (const ref Processor p in s.processors().iterConst()) {
+        if ((all || p.phase() == phase) && p.asksForRays()) { return true; }
+    }
+    return false;
+}
+
+// The components a processor of `phase` reads live, by full path, sorted; every phase's when `all`, with each child's
+// parent when one asks for rays.
 fn DynamicArray<string> liveReadsOf(const ref Schedule s, Phase phase, bool all) {
     SortedMap<string, bool> found = SortedMap.empty();
     foreach (const ref Processor p in s.processors().iterConst()) {
@@ -853,6 +864,8 @@ fn DynamicArray<string> liveReadsOf(const ref Schedule s, Phase phase, bool all)
             if (a.access() == Access::LiveRead) { found.put(key: copy a.path(), value: true); }
         }
     }
+    // A ray passes what hangs below the entity it ignores, found by each child's parent.
+    if (all && asksForRays(s: s, phase: phase, all: true)) { found.put(key: childOf(), value: true); }
     DynamicArray<string> paths = DynamicArray.empty();
     foreach (string k in found) { paths.add(item: give k); }
     return paths;
@@ -865,6 +878,7 @@ fn bool readsShown(const ref Schedule s, Phase phase, const ref string path) {
 
 // Whether any pass reads the component at `path` live as its newest sample, or blended: each its own reader.
 fn bool anyNewest(const ref Schedule s, const ref string path) {
+    if (path == childOf() && asksForRays(s: s, phase: Phase::Input, all: true)) { return true; }
     foreach (Phase p in phases()) {
         if (liveReadsOf(s: s, phase: p, all: false).contains(item: path) && !readsShown(s: s, phase: p, path: path)) { return true; }
     }
@@ -883,7 +897,67 @@ fn DynamicArray<string> liveFunctions(const ref Schedule s) {
         if (anyShown(s: s, path: c)) { names.add(item: shownCurrentFn(path: c)); }
     }
     foreach (const ref string c in sentOf(s: s, phase: Phase::Input, all: true).iterConst()) { names.add(item: deliverFn(path: c)); }
+    if (asksForRays(s: s, phase: Phase::Input, all: true)) { names.add(item: closestFn()); }
     return names;
+}
+
+// A ray asked of the physics world (physics.md § Decided, 2026-12-31, question 65): `closest_on_ray` asks it, handed the
+// scene's grid and a reader of each child's parent, and `AskPhysics` is the `RayQuery` a pass lends each processor that
+// asks, made once at the pass's top, after what changed since the last step is made ready for rays.
+fn string closestFn() { return "closest_on_ray"; }
+fn string rayReaderType() { return "AskPhysics"; }
+fn string rayReaderLocal() { return "reader_rays"; }
+fn string raysLocal() { return "live_rays"; }
+
+// The names they take.
+fn void rayImports(ref ImportSet imports, const ref Schedule s) {
+    if (!asksForRays(s: s, phase: Phase::Input, all: true)) { return; }
+    imports.declare(name: closestFn());
+    imports.declare(name: rayReaderType());
+    imports.add(path: "kyoten::world::RayQuery");
+    imports.add(path: "kyoten::world::RayHit");
+    imports.add(path: "kyoten::frame::WorldPlace");
+    imports.add(path: "kyoten::frame::CollisionLayerId");
+    imports.add(path: "kyoten::frame::Handle");
+    imports.add(path: "std::math::F32Vec3");
+}
+
+fn string rayKama(const ref Schedule s, const ref ImportSet imports, const ref ImportSet worldNames, const ref string world) {
+    if (!asksForRays(s: s, phase: Phase::Input, all: true)) { return ""; }
+    string hit = "Optional<" + imports.nameOf(path: "kyoten::world::RayHit") + ">";
+    string query = imports.nameOf(path: "kyoten::world::RayQuery");
+    string link = imports.nameOf(path: childOf());
+    string contract = imports.nameOf(path: "kyoten::world::CurrentValue");
+    string taken = imports.nameOf(path: "kyoten::frame::WorldPlace") + " from, " + imports.nameOf(path: "std::math::F32Vec3")
+        + " direction, float32 range, " + imports.nameOf(path: "kyoten::frame::CollisionLayerId") + " layer, "
+        + imports.nameOf(path: "kyoten::frame::Handle") + " ignoring";
+    string handed = "from: from, direction: direction, range: range, layer: layer, ignoring: ignoring";
+    string t = "\n// The nearest thing a ray meets, asked of the physics world (physics.md § Decided, 2026-12-31, question 65).\n";
+    t = t + "fn " + hit + " " + closestFn() + "(const ref " + world + " w, " + taken + ") {\n";
+    t = t + "    " + readerType(path: childOf()) + " links = " + readerType(path: childOf()) + ".over(w: w);\n";
+    t = t + "    " + contract + "<" + link + "> parents = links;\n";
+    t = t + "    return w.world_" + worldNames.nameOf(path: physicsWorldPath()) + ".closest(grid: w." + gridField() + ", parents: parents, " + handed + ");\n";
+    t = t + "}\n";
+    t = t + "\n// The `" + query + "` a pass hands each processor that asks for a ray. It holds the world by its address, since the pass\n";
+    t = t + "// writes other parts of it meanwhile; no processor that asks is unordered against one that writes the bodies.\n";
+    t = t + "type resource " + rayReaderType() + " implements " + query + " {\n";
+    t = t + "    UnsafeConstPtr<" + world + "> w;\n";
+    t = t + "    public unsafe ctor over(const ref " + world + " w) { this.w = addr(of: w); }\n";
+    t = t + "    public unsafe const fn " + hit + " closest(" + taken + ") {\n";
+    t = t + "        return " + closestFn() + "(w: this.w[0], " + handed + ");\n";
+    t = t + "    }\n";
+    t = t + "}\n";
+    return t;
+}
+
+// The lines at the top of a pass of `phase` that lend it, "" when none of its processors asks.
+fn string rayReader(const ref Schedule s, Phase phase, const ref ImportSet imports, const ref ImportSet worldNames) {
+    if (!asksForRays(s: s, phase: phase, all: false)) { return ""; }
+    string t = "    // What a ray of this phase meets, what was made since the last step included.\n";
+    t = t + "    w.world_" + worldNames.nameOf(path: physicsWorldPath()) + ".readyRays();\n";
+    t = t + "    " + rayReaderType() + " " + rayReaderLocal() + " = " + rayReaderType() + ".over(w: w);\n";
+    t = t + "    " + imports.nameOf(path: "kyoten::world::RayQuery") + " " + raysLocal() + " = " + rayReaderLocal() + ";\n";
+    return t;
 }
 
 // Those of `f`'s table: none for a component the family does not hold.
@@ -1211,6 +1285,7 @@ fn string callOf(const ref Processor p, const ref Family f, bool perRow, const r
             case AssetStore: "w." + storeField(names: worldNames, kind: a.path());
             case LoadingState: "w.loading";
             case AskSound: askedSounds();
+            case AskRay: raysLocal();
         };
         args = args.isEmpty() ? a.name() + ": " + value : args + ", " + a.name() + ": " + value;
     }
@@ -1479,6 +1554,7 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
             imports.declare(name: shownReaderType(path: c));
         }
     }
+    rayImports(imports: imports, s: s);
     // A component sent: its queue lent, and its delivery this file declares.
     DynamicArray<string> sends = sentOf(s: s, phase: Phase::Input, all: true);
     if (sends.length() > 0) {
@@ -1565,6 +1641,7 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
             t = t + "    " + rateType + " r${hz} = " + rateType + ".of(hz: ${hz}, over: " + world + "::baseHz);\n";
         }
         t = t + liveReaders(s: s, phase: phase, imports: imports);
+        t = t + rayReader(s: s, phase: phase, imports: imports, worldNames: worldNames);
         DynamicArray<string> order = s.orderOf(phase: phase);
         foreach (const ref string key in order.iterConst()) {
             string path = key.substring(start: 2, end: key.length());
@@ -1780,6 +1857,7 @@ fn string passesKama(const ref string game, const ref DynamicArray<Family> famil
     t = t + extractKama(families: families, s: s, imports: imports, worldNames: worldNames, world: world);
     t = t + soundsKama(families: families, s: s, imports: imports, worldNames: worldNames, world: world);
     t = t + liveKama(families: families, s: s, imports: imports, world: world);
+    t = t + rayKama(s: s, imports: imports, worldNames: worldNames, world: world);
     t = t + deliverKama(families: families, s: s, imports: imports, worldNames: worldNames, world: world);
     return t;
 }

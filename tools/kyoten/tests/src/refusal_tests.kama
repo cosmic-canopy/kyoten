@@ -332,6 +332,10 @@ unsafe fn void processorsFixture(ref Tally t, ref Setup s) {
          words: allOf(a: "`processors::bad::sendsHigh` sends `High`", b: "`\"combine\": \"Max\"`, which is not built yet: `First` and `Sum` are built", c: "KYR-87"));
     says(t: t, name: "processors: `CurrentValue<C>` written without its import is refused, naming the import", r: p,
          words: allOf(a: "`processors::bad::liveUnimported` takes `const ref CurrentValue<Hp>`", b: "neither declares nor imports", c: "`kyoten::world::CurrentValue`"));
+    says(t: t, name: "processors: `RayQuery` written without its import is refused, naming the import", r: p,
+         words: allOf(a: "`processors::bad::rayUnimported` takes `const ref RayQuery`", b: "neither declares nor imports", c: "`kyoten::world::RayQuery`"));
+    says(t: t, name: "processors: a ray asked for in a game that names no physics backend is refused, naming the physics world and the key that names one", r: p,
+         words: allOf(a: "`processors::bad::asksForRay` takes `const ref RayQuery`, which the physics world answers, `kyoten::physics::Physics`, and the game names no backend for it", b: "add \"backends\": { \"kyoten::physics::Physics\": ", c: ""));
     says(t: t, name: "processors: a send in Output is refused: Output never writes the simulation", r: p,
          words: allOf(a: "`processors::bad::sendsInOutput` is in Output and takes `ref SendValue<Beat>`", b: "never writes", c: ""));
     says(t: t, name: "processors: a prefab that lists the interface is refused, naming the kind to write", r: p,

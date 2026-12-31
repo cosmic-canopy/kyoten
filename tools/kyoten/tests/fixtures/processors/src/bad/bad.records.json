@@ -64,6 +64,8 @@
     "sendsTwice":     { "phase": "Constraints", "iterations": 2 },
     "sendsInLoop":    { "group": "loop" },
     "liveUnimported": { "phase": "Update" },
+    "rayUnimported":  { "phase": "Update" },
+    "asksForRay":     { "phase": "Update" },
     "ringA":          { "group": "ring" },
     "ringB":          { "group": "ring" },
     "tideA":          { "phase": "Input", "after": ["tideB"] },

@@ -1,7 +1,9 @@
-// `CurrentValue<C>` written without its import (components § Decided, 2026-12-12, KYR-62's second part): refused naming
+// `CurrentValue<C>` written without its import (components § Decided, 2026-12-12, KYR-62's second part), and `RayQuery`
+// the same way (physics.md § Decided, 2026-12-31): refused naming
 // the import, not as a parameter decided and not built.
 import { Hp };
 
-export { liveUnimported };
+export { liveUnimported, rayUnimported };
 
 fn void liveUnimported(const ref Hp h, const ref CurrentValue<Hp> others) { }
+fn void rayUnimported(const ref Hp h, const ref RayQuery rays) { }

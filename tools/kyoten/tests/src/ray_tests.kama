@@ -1,0 +1,161 @@
+// A ray asked of the physics world, `const ref RayQuery` (physics.md § Decided, 2026-12-31, questions 65 and 66), through
+// the tool, run on `physical`, whose fake backend meets the box about each static shape and each solid character. Its
+// records are written over for a run, then put back:
+//
+// - a processor of each phase that asks is lent the query, what was made before the first step met from the first Update;
+// - a ray is cast as the collision layer its component's `CollisionLayerId` holds, which a record writes by name, a
+//   variant's over its base's and a placement's over its prefab's, `Default` for none; and it passes the entity it ignores,
+//   its body and what hangs below it;
+// - and `kyoten generate` refuses a layer named wrong, a field the loader cannot set, a world component naming one, a query
+//   taken by anything but `const ref`, one asked with no order against what moves the bodies, and one a hook asks, each
+//   naming its fix. A game with no physics backend is refused on `processors` (refusal_tests.kama).
+
+import { std::collections::DynamicArray, Tally, Setup, Ran, read, write, linesAfter, ranAs, check, says, allOf, none };
+
+export { rayPrefabs, rayProcessors, rayRuns, rayTests };
+
+// `eye`, which looks as `Player`, with a collider of its own and a child's 2 m ahead of it; `spyglass`, a variant of it
+// looking as `Glass`; `bareEye`, which names no collision layer; and `playerWall`, a wall in `Player`: prefabs of the one
+// build `physical_tests.kama` makes of every run's.
+fn string rayPrefabs() {
+    return "    \"eye\": { \"Sight\": { \"layer\": \"Player\" }, \"Collider\": {}, \"children\": {\n"
+        + "        \"lid\": { \"RelativeTransform\": { \"position\": { \"z\": -2 } }, \"Collider\": {} } } },\n"
+        + "    \"spyglass\": { \"from\": \"eye\", \"Sight\": { \"layer\": \"Glass\" } },\n"
+        + "    \"bareEye\": { \"WorldTransform\": {}, \"Sight\": {} },\n"
+        + "    \"playerWall\": { \"Collider\": {}, \"CollisionLayer\": { \"name\": \"Player\" } }";
+}
+
+// What `every`'s sim records schedule: a sight's ray asked in Update, in Constraints once the bodies are read back, and in
+// Output.
+fn string rayProcessors() {
+    return "\"look\": { \"phase\": \"Update\", \"after\": [\"slide\"] }, \"watch\": { \"phase\": \"Constraints\", \"after\": [\"kyoten::physics::readChildBodies\"] }, \"glimpse\": { \"phase\": \"Output\" },";
+}
+
+fn string at(string name, string prefab, string x, string z, string values) {
+    return "    \"" + name + "\": { \"prefab\": \"" + prefab + "\", \"values\": { " + values + "\"WorldTransform\": { \"position\": { \"x\": " + x + ", \"z\": " + z + " } } } }";
+}
+
+// Five sights 10 m apart along X, each at z 0 looking along -Z past a wall in `Wall` at -5, a wall in `Default` at -7, one in
+// `Player` at -9 and a `rack`, a static body whose one shape is a child 1 m up it, a metre below them at -11.
+fn string rayScene() {
+    string t = "{ \"place\": {\n";
+    foreach (string x in "0 10 20 30 40".split(separator: " ")) {
+        t = t + at(name: "wall" + x, prefab: "layerWall", x: copy x, z: "-5", values: "") + ",\n";
+        t = t + at(name: "plain" + x, prefab: "wall", x: copy x, z: "-7", values: "") + ",\n";
+        t = t + at(name: "player" + x, prefab: "playerWall", x: copy x, z: "-9", values: "") + ",\n";
+    }
+    t = t + "    \"rack\": { \"prefab\": \"rack\", \"values\": { \"WorldTransform\": { \"position\": { \"x\": 50, \"y\": -1, \"z\": -11 } } } },\n";
+    t = t + "    \"walker\": { \"prefab\": \"layerPlayer\", \"values\": { \"WorldTransform\": { \"position\": { \"x\": 60, \"z\": -11 } } } },\n";
+    t = t + at(name: "a", prefab: "eye", x: "0", z: "0", values: "") + ",\n";
+    t = t + at(name: "b", prefab: "spyglass", x: "10", z: "0", values: "") + ",\n";
+    t = t + at(name: "c", prefab: "bareEye", x: "20", z: "0", values: "") + ",\n";
+    t = t + at(name: "d", prefab: "eye", x: "30", z: "0", values: "\"Sight\": { \"layer\": \"Default\" }, ") + ",\n";
+    t = t + at(name: "e", prefab: "eye", x: "40", z: "0", values: "\"Sight\": { \"range\": 4 }, ") + ",\n";
+    t = t + at(name: "f", prefab: "bareEye", x: "50", z: "0", values: "") + ",\n";
+    t = t + at(name: "g", prefab: "bareEye", x: "60", z: "0", values: "") + " } }\n";
+    return t;
+}
+
+fn DynamicArray<string> rayOptions() {
+    DynamicArray<string> o = DynamicArray.empty();
+    o.add(item: "--no-window");
+    o.add(item: "--no-draw");
+    o.add(item: "--fixed-fps");
+    o.add(item: "60");
+    o.add(item: "--quit-after");
+    o.add(item: "3");
+    return o;
+}
+
+// The scene of sights, run on the build and the content record the caller holds.
+unsafe fn void rayRuns(ref Tally t, ref Setup s) {
+    write(path: s.fixture(at: "physical/content/scenes/hello/zone.0.0.records.json"), text: rayScene());
+    Ran r = s.play(game: "physical", name: "every", options: rayOptions());
+    ranAs(t: t, name: "physical, rays: natively, debug: the run ends with 0", r: r, want: 0, says: "");
+    DynamicArray<string> looked = linesAfter(text: r.said(), prefix: "look: ");
+    string all = copy r.said();
+    check(t: t, name: "physical: a processor that asks for a ray in the first Update, before the physics world's first step, meets what the scene placed, passing its own collider and its child's",
+          ok: looked.contains(item: "at x 0 met 0 0 -450 facing 0 0 1 after 450, its own body's"), why: all);
+    check(t: t, name: "physical: a `from` variant's own collision layer is its ray's: `Glass`, which meets `Player` alone",
+          ok: looked.contains(item: "at x 1000 met 1000 0 -850 facing 0 0 1 after 850, its own body's"), why: all);
+    check(t: t, name: "physical: a ray whose record names no collision layer is cast as `Default`",
+          ok: looked.contains(item: "at x 2000 met 2000 0 -650 facing 0 0 1 after 650, its own body's"), why: all);
+    check(t: t, name: "physical: a placement's collision layer is its ray's, laid over its prefab's",
+          ok: looked.contains(item: "at x 3000 met 3000 0 -650 facing 0 0 1 after 650, its own body's"), why: all);
+    check(t: t, name: "physical: a placement that writes another field keeps its prefab's collision layer, and a ray meets nothing past its range",
+          ok: looked.contains(item: "at x 4000 met nothing"), why: all);
+    check(t: t, name: "physical: a ray that meets a shape of a body of several names the part and its body",
+          ok: looked.contains(item: "at x 5000 met 5000 0 -1050 facing 0 0 1 after 1050, a part's"), why: all);
+    check(t: t, name: "physical: a ray meets a character by its own entity",
+          ok: looked.contains(item: "at x 6000 met 6000 0 -1075 facing 0 0 1 after 1075, its own body's"), why: all);
+    isize inUpdate = looked.length();
+    isize inConstraints = linesAfter(text: r.said(), prefix: "watch: ").length();
+    isize inOutput = linesAfter(text: r.said(), prefix: "glimpse: ").length();
+    check(t: t, name: "physical: a ray is asked in Update, in Constraints after the bodies are read back, and in Output",
+          ok: inUpdate == 7 && inConstraints == 7 && inOutput == 7
+              && linesAfter(text: r.said(), prefix: "watch: ").contains(item: "at x 0 met 0 0 -450 facing 0 0 1 after 450, its own body's")
+              && linesAfter(text: r.said(), prefix: "glimpse: ").contains(item: "at x 0 met 0 0 -450 facing 0 0 1 after 450, its own body's"),
+          why: "${inUpdate}, ${inConstraints} and ${inOutput} lines in: " + r.said());
+
+    // A content file edited after the build, as a mod's is, refused at load in the build's words.
+    string scene = s.fixture(at: "physical/content/scenes/hello/zone.0.0.records.json");
+    write(path: scene, text: rayScene().replace(old: "\"layer\": \"Default\"", with: "\"layer\": \"Shto\""));
+    Ran edited = s.play(game: "physical", name: "every", options: rayOptions());
+    ranAs(t: t, name: "physical: a ray's collision layer misspelt in a content file edited after the build is refused at load, in the build's words",
+          r: edited, want: 1,
+          says: "kyoten: refused at load: content/scenes/hello/zone.0.0.records.json: placement `d`, `Sight`: `layer` names `Shto`, which is no collision layer of the game's: its collision layers are ");
+}
+
+// The records `kyoten generate` refuses: `record`, `sim` and `root` the texts `physical` holds, put back after each, and
+// `layered` its root records with a collision matrix.
+unsafe fn void rayTests(ref Tally t, ref Setup s, const ref string record, const ref string sim, const ref string root,
+                        const ref string layered) {
+    string content = s.fixture(at: "physical/content/physical.records.json");
+    string code = s.fixture(at: "physical/src/sim/sim.records.json");
+    string wiring = s.fixture(at: "physical/src/physical.records.json");
+    string inContent = "content/physical.records.json: ";
+
+    // Every refusal of the content's in one pass.
+    write(path: wiring, text: layered);
+    write(path: content, text: record.replace(old: "\"player\": { \"Character\": {} }",
+        with: "\"player\": { \"Character\": {} },\n"
+            + "    \"wrong\": { \"Sight\": { \"layer\": \"Shto\" } }, \"number\": { \"Sight\": { \"layer\": 3 } }, \"empty\": { \"Sight\": { \"layer\": \"\" } },\n"
+            + "    \"ofWrong\": { \"from\": \"wrong\" }, \"shut\": { \"Shut\": {} }"));
+    Ran named = s.kyoten(command: "generate", game: "physical", more: none());
+    write(path: content, text: record);
+    write(path: wiring, text: root);
+    ranAs(t: t, name: "physical: a ray's collision layer named wrong is refused at build", r: named, want: 1, says: "");
+    says(t: t, name: "physical: a ray's collision layer that is none of the game's is refused, naming the game's", r: named,
+         words: allOf(a: inContent + "prefab `wrong`, `Sight`: `layer` names `Shto`, which is no collision layer of the game's: its collision layers are `Default`, `Player`, ", b: "", c: ""));
+    says(t: t, name: "physical: a ray's collision layer written as a number is refused, naming the string form", r: named,
+         words: allOf(a: inContent + "prefab `number`, `Sight`: `layer` holds a collision layer, written as its name in the root records' `collisionMatrix`, and it is 3", b: "", c: ""));
+    says(t: t, name: "physical: a ray's collision layer with an empty name is refused, naming how to leave it out", r: named,
+         words: allOf(a: inContent + "prefab `empty`, `Sight`: `layer` is an empty name, which names no collision layer: write one of the root records' `collisionMatrix`, or leave the field out for `Default`", b: "", c: ""));
+    check(t: t, name: "physical: a base's misspelt collision layer is refused once, not again for a variant laid from it",
+          ok: named.says(what: "prefab `wrong`, `Sight`") && !named.says(what: "prefab `ofWrong`"), why: named.said());
+    says(t: t, name: "physical: a private `CollisionLayerId` field its serialization reads is refused, naming its file", r: named,
+         words: allOf(a: "src/sim/sim.kama: `Shut`'s `layer` is a `CollisionLayerId` its serialization reads, which a record writes as a collision layer's name and the loader sets: make it `public`, or `@skip` it to keep it out of records", b: "", c: ""));
+
+    // Every refusal of the code's in another: `Peek`'s hook, a world component, and three processors.
+    write(path: content, text: record.replace(old: "\"player\": { \"Character\": {} }", with: "\"player\": { \"Character\": {} },\n    \"peeker\": { \"Peek\": {} }, \"eye\": { \"Sight\": {} }"));
+    write(path: code, text: sim.replace(old: "{ \"components\": {", with: "{ \"components\": { \"Wind\": { \"store\": \"World\" }, \"Peek\": { \"onAdd\": \"peeks\" },")
+                               .replace(old: "\"walk\": { \"phase\": \"Update\" },",
+                                        with: "\"walk\": { \"phase\": \"Update\" }, \"windy\": { \"phase\": \"Update\" }, \"asksByRef\": { \"phase\": \"Update\" }, \"asksByValue\": { \"phase\": \"Update\" }, \"tooSoon\": { \"phase\": \"Constraints\" },"));
+    Ran asked = s.kyoten(command: "generate", game: "physical", more: none());
+    write(path: code, text: sim.replace(old: "\"walk\": { \"phase\": \"Update\" },", with: "\"walk\": { \"phase\": \"Update\" }, \"tooSoon\": { \"phase\": \"Constraints\" },"));
+    Ran unordered = s.kyoten(command: "generate", game: "physical", more: none());
+    write(path: code, text: sim);
+    write(path: content, text: record);
+    ranAs(t: t, name: "physical: a ray asked for wrongly is refused at build", r: asked, want: 1, says: "");
+    says(t: t, name: "physical: a ray's query taken by `ref` is refused, naming the parameter to write", r: asked,
+         words: allOf(a: "src/sim/sim.kama: processor `physical::sim::asksByRef` takes `ref RayQuery`: a ray is asked for and changes nothing: write `const ref RayQuery`", b: "", c: ""));
+    says(t: t, name: "physical: a ray's query taken as it is is refused, naming the parameter to write", r: asked,
+         words: allOf(a: "src/sim/sim.kama: processor `physical::sim::asksByValue` takes `RayQuery`: a ray is asked for and changes nothing: write `const ref RayQuery`", b: "", c: ""));
+    says(t: t, name: "physical: a hook that asks for a ray is refused, naming a processor as the fix", r: asked,
+         words: allOf(a: "src/sim/sim.kama: hook `physical::sim::peeks`, `Peek`'s `onAdd`, takes `const ref RayQuery`: ", b: ": ask for it in a processor", c: ""));
+    says(t: t, name: "physical: a world component naming a collision layer is refused as not built", r: asked,
+         words: allOf(a: "src/sim/sim.kama: world component `physical::sim::Wind`'s `layer` is a `CollisionLayerId`, and a world component naming a collision layer is not built yet", b: "", c: ""));
+    ranAs(t: t, name: "physical: a ray asked for in Constraints with no order against what moves the bodies is refused", r: unordered, want: 1, says: "");
+    says(t: t, name: "physical: a ray asked for with no order against the step is refused, naming both processors and the physics world", r: unordered,
+         words: allOf(a: "`kyoten::physics::simulate`", b: "`physical::sim::tooSoon`", c: "`kyoten::physics::Physics`"));
+}

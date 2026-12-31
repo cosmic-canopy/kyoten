@@ -10,7 +10,8 @@
 // step.
 
 import { std::collections::DynamicArray, std::fmt::Parseable, std::fmt::ParseError, Tally, Setup, Ran, read, write, linesAfter, ranAs, check, says, allOf,
-         install, none, meshPrefabs, colliderRuns, colliderTests, staticPrefabs, staticBodyRuns, staticBodyTests, collidePrefabs, collidePlaced, collideRuns, collideTests };
+         install, none, meshPrefabs, colliderRuns, colliderTests, staticPrefabs, staticBodyRuns, staticBodyTests, collidePrefabs, collidePlaced, collideRuns, collideTests,
+         rayPrefabs, rayProcessors, rayRuns, rayTests };
 
 export { physicalTests };
 
@@ -56,7 +57,8 @@ fn string postRecord() {
 // - what names collision layers (2026-12-17, questions 35 and 36): `layerWall` in `Wall`, `glass`, a variant of it naming
 //   its own, `fence`, one naming none, and `layerPlayer`;
 // - colliders made from a model's mesh (`meshPrefabs`, collider_tests.kama), and static bodies (`staticPrefabs`);
-// - and models whose parts collide (`collidePrefabs`, collide_tests.kama).
+// - models whose parts collide (`collidePrefabs`, collide_tests.kama);
+// - and what asks for a ray (`rayPrefabs`, ray_tests.kama).
 fn string everyRecord(string bodies) {
     return "{ \"prefabs\": { \"wall\": { \"Collider\": {} }, \"player\": { \"Character\": {} },\n"
         + "               \"crate\": { \"Collider\": {}, \"Body\": {} },\n"
@@ -78,7 +80,7 @@ fn string everyRecord(string bodies) {
         + "               \"glass\": { \"from\": \"layerWall\", \"CollisionLayer\": { \"name\": \"Glass\" } },\n"
         + "               \"fence\": { \"from\": \"layerWall\" },\n"
         + "               \"layerPlayer\": { \"Character\": {}, \"CollisionLayer\": { \"name\": \"Player\" } },\n"
-        + meshPrefabs() + ",\n" + staticPrefabs() + ",\n" + collidePrefabs() + " },\n"
+        + meshPrefabs() + ",\n" + staticPrefabs() + ",\n" + collidePrefabs() + ",\n" + rayPrefabs() + " },\n"
         + "  \"world\": { \"Physics\": { \"bodies\": " + bodies + " } } }\n";
 }
 
@@ -292,10 +294,10 @@ fn string sendingRecord(const ref string name) {
 }
 
 // The sim records of `every`: `physical`'s, and `boost`, which sends each `Pushed` body its pushes and a velocity, and `dropped`, which prints what each step dropped (physics.md § Decided, 2026-12-14, questions 24 and 25);
-// and `drawLate`, which draws a `DrawnLate`'s collider's mesh from its step on (content-delivery-tool.md § Decided, 2026-12-27, question 52).
+// `look`, `watch` and `glimpse`, which each ask for a ray (2026-12-31, question 65); and `drawLate`, which draws a `DrawnLate`'s collider's mesh from its step on (content-delivery-tool.md § Decided, 2026-12-27, question 52).
 fn string pushingRecord() {
     return simRecord().replace(old: "\"walk\": { \"phase\": \"Update\" },",
-                               with: "\"walk\": { \"phase\": \"Update\" }, \"boost\": { \"phase\": \"Update\" }, \"drawLate\": { \"phase\": \"Update\" }, \"dropped\": { \"phase\": \"Output\" },");
+                               with: "\"walk\": { \"phase\": \"Update\" }, \"boost\": { \"phase\": \"Update\" }, \"drawLate\": { \"phase\": \"Update\" }, \"dropped\": { \"phase\": \"Output\" }, " + rayProcessors());
 }
 
 // Whether a line of `lines` holds `part`.
@@ -646,6 +648,9 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     // Colliders made from a model's mesh (physics.md § Decided, 2026-12-26), the last runs of `every`, whose asset
     // manifest the next `generate` writes over.
     write(path: record, text: everyRecord(bodies: "16"));
+    write(path: record, text: everyRecord(bodies: "64"));
+    rayRuns(t: t, s: s);
+    write(path: record, text: everyRecord(bodies: "16"));
     colliderRuns(t: t, s: s);
     staticBodyRuns(t: t, s: s);
     collideRuns(t: t, s: s, record: everyRecord(bodies: "16"));
@@ -876,4 +881,5 @@ unsafe fn void physicalTests(ref Tally t, ref Setup s) {
     // One body that never moves, of several colliders, and what the build refuses of one.
     staticBodyTests(t: t, s: s, layered: layeredRoot());
     collideTests(t: t, s: s, sending: sendingRecord(name: "shove"));
+    rayTests(t: t, s: s, record: physicalRecord(), sim: simRecord(), root: rootRecord(), layered: layeredRoot());
 }

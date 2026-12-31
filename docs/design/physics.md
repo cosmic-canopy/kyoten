@@ -2070,6 +2070,36 @@ from the code; decided the same day: § Decided, 2026-12-18, questions 37 and 38
       `@kama/jolt`'s hit names the body alone, though the id Jolt hands back says which shape: its JOLT-23 comes first.
     - **The nearest hit only.** Every hit along a ray, for a shot that passes through things, is **KYR-106**, on
       `@kama/jolt`'s JOLT-12.
+- **2026-12-31, built: questions 65 and 66, the ray** (the 113th session), test-first. What was settled while building, by
+  the rules, is here for the owner to object to.
+  - **What a game writes:** `const ref RayQuery rays` on a processor of any phase, then `rays.closest(from: eye, direction:
+    ahead, range: 100.0, layer: gun.layer, ignoring: me)`, `from` a transform's `world()`. It answers a `RayHit`, the
+    collider and the body as handles, where, the normal and the distance, or none. The contract and the hit are the world
+    tier's (`kyoten::world`); `Physics<B>` answers through the backend's `castRay`, and the generated world lends it to each
+    call, as it lends `CurrentValue<C>`.
+  - **A collision layer in a component's field is a `CollisionLayerId`,** the frame tier's, as a `SoundId` is: a record
+    writes it by name, `"layer": "Shot"`, which the build and the loader check against the game's collision matrix in the
+    same words. `CollisionLayer`, the component, keeps its own form, since its value hook moves the body.
+  - **Settled while building:**
+    - **It is scheduled as a read of the physics world:** a processor of Constraints orders itself after
+      `kyoten::physics::readChildBodies`, the last that writes it, and with no order the build refuses it, naming both.
+      In Update and Output nothing writes the physics world, so it needs none.
+    - **A game that names no physics backend is refused,** naming the key that names one. So is the query taken by `ref` or
+      by value, and one a hook asks for, since the bodies around a row are being made as its hook runs.
+    - **What a scene placed is met from the first Update,** before the first step: the bodies are made ready at the top of
+      a pass that asks (`readyRays`), since Jolt's static bodies of several shapes are put together when first needed.
+    - **A ray that starts inside a body meets it at once,** at no distance, its normal back along the ray, PhysX's rule:
+      Jolt gives no normal there, and a gun pushed into a wall hits the wall.
+    - **A direction of any length is taken as a direction;** one of no length, or a range not above 0, meets nothing.
+    - **A character is met by its own entity,** through the inner body a solid one carries.
+    - **A ray crosses zones:** where it starts is moved into the physics world's own frame, and the place it met is
+      answered in the zone it started from.
+    - **Not built:** a world component naming a collision layer, refused as a world component naming a sound is.
+  - **`@kama/jolt` 0.1.5** names the part a ray or a swept shape met (its JOLT-23), which is what a body of several shapes
+    needs to answer which.
+  - **Held by** 12 of the engine's cases on the fake backend, 10 of Jolt's adapter's, all ten red on an adapter that answers
+    nothing, and in the tool's tests `physical`, whose sights ask in Update, Constraints and Output, with the refusals
+    beside it and on `processors`; then by fps's gun ([examples.md](examples.md) § Decided, 2026-12-31).
 - **2026-12-07, built: the first game on the module, fps's player** (the sixty-sixth session;
   [examples.md](examples.md) § Decided, 2026-12-07, its built entry, has the game, its cases and its mutations). What
   it showed of the module:

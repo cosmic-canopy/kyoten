@@ -2,7 +2,7 @@
 // with another, but `hitA` and `hitB`, which both write `Armor` with no order between them.
 
 import { kyoten::frame::Time, kyoten::frame::TextEntry, kyoten::frame::Handle, kyoten::world::Transform, kyoten::world::WorldTransform, std::math::F32Vec3, std::math::F32Quat,
-         kyoten::world::CurrentValue, kyoten::world::SendValue };
+         kyoten::world::CurrentValue, kyoten::world::SendValue, kyoten::world::RayQuery };
 
 export { Hp, Armor, Mark, Score, Ghostly, refTime, timeByValue, handleByRef, byValue, notKyoten, notBuilt,
          writesInOutput, returns, both, neither, lost, tooSlow, outputRated, iterates, randomly, sorted, nowhere, loopA,
@@ -10,7 +10,8 @@ export { Hp, Armor, Mark, Score, Ghostly, refTime, timeByValue, handleByRef, byV
          readsTyping, Lamp, refTransform, constRefTransform, turnsInOutput, seesInOutput, movesA, movesB, readsA, readsB,
          Aim, Push, Beat, readsLive, refLive, liveWorld, liveInterface, liveOwnState, liveAndWrites, movesAndLive, sendsBeat,
          sendsMoves, constRefSend, sendsAim, sendsPush, sendsInOutput, writesBeat, sendsTwice, sendsInLoop, Moon, Sun, Tide, ringA, ringB, tideA, tideB, Star,
-         orbitA, orbitB, Shade, Mixed, Hoped, Coins, Low, High, sendsMixed, sendsHoped, sendsCoins, sendsLow, sendsHigh };
+         orbitA, orbitB, Shade, Mixed, Hoped, Coins, Low, High, sendsMixed, sendsHoped, sendsCoins, sendsLow, sendsHigh,
+         asksForRay };
 
 type value Hp { public int32 hp = 10; public default ctor make() { } }
 type value Armor { public int32 points = 0; public default ctor make() { } }
@@ -23,6 +24,8 @@ type value Panel { public int32 tab = 0; public default ctor make() { } }
 type value Lamp { public int32 on = 0; public default ctor make() { } }
 
 fn void refTime(const ref Hp h, ref Time time) { }
+// A ray asked for in a game that names no physics backend (physics.md § Decided, 2026-12-31).
+fn void asksForRay(const ref Hp h, const ref RayQuery rays) { }
 fn void timeByValue(const ref Hp h, Time time) { }
 fn void handleByRef(const ref Hp h, const ref Handle me) { }
 fn void byValue(Hp h) { }

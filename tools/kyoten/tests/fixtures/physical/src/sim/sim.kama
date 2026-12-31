@@ -8,11 +8,13 @@
 // a velocity set takes its place. Each push is printed as it is asked, in whole newtons and newton seconds, and each velocity set in whole
 // centimetres a second. Each hull or triangle mesh it is asked to make is printed with what it is made of and its number,
 // counted from 1, and a body of one with that number and its scale, in hundredths. A body or character added, or moved to another collision layer, prints its pair's numbers,
-// the collision layers it is in and those it meets.
+// the collision layers it is in and those it meets. A ray meets the box about each static shape and each solid character's,
+// unturned, once it was made ready for rays or a step was taken; `look`, `watch` and `glimpse` ask for one along -Z for
+// each `Sight`, in Update, Constraints and Output, and print what it met.
 
 import {
-    core::println, std::math::round, std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, std::collections::DynamicArray, std::collections::ConstView, kyoten::frame::Time, kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::SendValue,
-    kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
+    core::println, std::math::round, std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, std::collections::DynamicArray, std::collections::ConstView, kyoten::frame::Time, kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::SendValue, kyoten::world::RayQuery, kyoten::world::RayHit, kyoten::frame::CollisionLayerId, std::math::F32Mat3,
+    kyoten::physics::PhysicsBackend, kyoten::physics::RayPasses, kyoten::physics::RayTarget, kyoten::physics::RayMet, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
     kyoten::physics::BodyId, kyoten::physics::ShapeId, kyoten::physics::CharacterId, kyoten::physics::SharedShapeId, kyoten::physics::BodyShape, kyoten::physics::BodyState,
     kyoten::physics::MotionType, kyoten::physics::CharacterMoved,
     kyoten::physics::Physics, kyoten::physics::Character, kyoten::physics::CharacterMotion,
@@ -22,7 +24,8 @@ import {
     kyoten::physics::CollisionLayerSet, kyoten::frame::Handle, kyoten::frame::WorldPlace,
 };
 
-export { Fake, Door, Pushed, DrawnLate, drawLate, walk, slide, report, moving, movingChild, counted, looked, push, shove, boost, dropped };
+export { Fake, Door, Pushed, DrawnLate, drawLate, walk, slide, report, moving, movingChild, counted, looked, push, shove, boost, dropped,
+         Sight, Shut, Wind, Peek, look, watch, glimpse, asksByRef, asksByValue, tooSoon, windy, peeks };
 
 // `collisionLayer` as "in 1 meets 0,2", or "in 4 meets none".
 fn string numbersOf(const ref CollisionLayerSet collisionLayer) {
@@ -50,6 +53,70 @@ type value Pushed {
 type value DrawnLate {
     @field public int64 step = 10;
     public default ctor make() { }
+}
+
+// Something that looks along its -Z for `range` metres, as the collision layer its record names.
+@generate(Serializable, Deserializable)
+type value Sight {
+    @field public CollisionLayerId layer;
+    @field public float32 range = 100.0;
+    public default ctor make() { this.layer = CollisionLayerId.make(); }
+}
+
+// What a test's records name for one refusal each: a component keeping its collision layer to itself, a world component
+// naming one, and a component whose add hook asks for a ray.
+@generate(Serializable, Deserializable)
+type value Shut {
+    @field CollisionLayerId layer;
+    public default ctor make() { this.layer = CollisionLayerId.make(); }
+}
+@generate(Serializable, Deserializable)
+type value Wind {
+    @field public CollisionLayerId layer;
+    public default ctor make() { this.layer = CollisionLayerId.make(); }
+}
+@generate(Serializable, Deserializable)
+type value Peek {
+    public default ctor make() { }
+}
+
+// What a ray meets: a box about `at`, of half size `half`, in a body of `layers` that meets `meets`, a bit each. `body`
+// holds it, itself for a static body of one shape and for a character.
+type value Solid {
+    public uint64 body;
+    public F32Vec3 at;
+    public F32Vec3 half;
+    public uint64 layers = 0;
+    public bool ready = false;
+
+    public ctor of(uint64 body, F32Vec3 at, F32Vec3 half, const ref CollisionLayerSet collisionLayer) {
+        this.body = body;
+        this.at = at;
+        this.half = half;
+        foreach (isize i in collisionLayer.collisionLayers()) { this.layers = this.layers | (1ui64 << i); }
+    }
+
+    // How far along the ray it is met, 0 to 1, by its slabs, or 2 for a miss, `normal` the face met.
+    public const fn float32 met(F32Vec3 from, F32Vec3 along, ref F32Vec3 normal) {
+        float32 near = 0.0;
+        float32 far = 1.0;
+        F32Vec3 out = from - this.at;
+        if (!slab(at: out.x, along: along.x, half: this.half.x, axis: F32Vec3.unitX(), near: ref near, far: ref far, normal: ref normal)) { return 2.0; }
+        if (!slab(at: out.y, along: along.y, half: this.half.y, axis: F32Vec3.unitY(), near: ref near, far: ref far, normal: ref normal)) { return 2.0; }
+        if (!slab(at: out.z, along: along.z, half: this.half.z, axis: F32Vec3.unitZ(), near: ref near, far: ref far, normal: ref normal)) { return 2.0; }
+        return near;
+    }
+}
+
+// One axis of a box: the ray's stretch from `near` to `far` cut to what lies between its faces.
+fn bool slab(float32 at, float32 along, float32 half, F32Vec3 axis, ref float32 near, ref float32 far, ref F32Vec3 normal) {
+    if (along == 0.0) { return at >= 0.0 - half && at <= half; }
+    float32 side = along > 0.0 ? -1.0 : 1.0;
+    float32 enters = (side * half - at) / along;
+    float32 leaves = (0.0 - side * half - at) / along;
+    if (enters > near) { near = enters; normal = axis * side; }
+    if (leaves < far) { far = leaves; }
+    return near <= far;
 }
 
 // A body that moves, as the fake keeps it: where it is, its velocity, its motion, where a kinematic move asked it to,
@@ -115,6 +182,12 @@ type resource Fake implements PhysicsBackend<This> {
     SortedMap<uint64, float32> shapes;
     // How many shapes it was asked to make of a mesh, each numbered by it.
     uint64 meshShapes = 0;
+    // What a ray meets: each static body of one shape, each shape of one of several, by where its body stands, and each
+    // solid character.
+    SortedMap<uint64, Solid> bodySolids = SortedMap.empty();
+    SortedMap<uint64, Solid> shapeSolids = SortedMap.empty();
+    SortedMap<uint64, Solid> characterSolids = SortedMap.empty();
+    SortedMap<uint64, Solid> standing = SortedMap.empty();
 
     ctor of(int32 limit, F32Vec3 gravity) {
         this.limit = limit;
@@ -167,6 +240,7 @@ type resource Fake implements PhysicsBackend<This> {
         println(s: "collision layer: static at ${x} ${y} ${z} " + set);
         uint64 id = this.next;
         this.next = this.next + 1;
+        this.bodySolids.put(key: id, value: Solid.of(body: id, at: position, half: box ? h : shape.scale * 0.5, collisionLayer: collisionLayer));
         return Result::Ok(value: BodyId.of(raw: id));
     }
 
@@ -179,6 +253,7 @@ type resource Fake implements PhysicsBackend<This> {
         uint64 id = this.next;
         this.next = this.next + 1;
         println(s: "static body: ${id} at ${where} " + set);
+        this.standing.put(key: id, value: Solid.of(body: id, at: position, half: F32Vec3.zero(), collisionLayer: collisionLayer));
         return Result::Ok(value: BodyId.of(raw: id));
     }
 
@@ -216,6 +291,12 @@ type resource Fake implements PhysicsBackend<This> {
             this.shapes.put(key: id, value: mass);
         }
         uint64 of = body.raw();
+        if (this.standing.contains(key: of)) {
+            Solid part = this.standing.getRef(key: of);
+            part.at = part.at + position;
+            part.half = box ? h : shape.scale * 0.5;
+            this.shapeSolids.put(key: id, value: part);
+        }
         string sits = nearestCm(v: position);
         println(s: "shape: of body ${of} at ${sits} in it");
         if (!box) {
@@ -311,6 +392,9 @@ type resource Fake implements PhysicsBackend<This> {
         println(s: "collision layer: character " + set);
         uint64 id = this.next;
         this.next = this.next + 1;
+        if (character.solid) {
+            this.characterSolids.put(key: id, value: Solid.of(body: id, at: position, half: F32Vec3.of(x: 0.25, y: 1.0, z: 0.25), collisionLayer: collisionLayer));
+        }
         return Result::Ok(value: CharacterId.of(raw: id));
     }
 
@@ -355,11 +439,116 @@ type resource Fake implements PhysicsBackend<This> {
             this.bodies.put(key: id, value: k);
         }
         this.stepCount = this.stepCount + 1;
+        this.readyRays();
+    }
+
+    public fn void readyRays() {
+        madeReady(solids: ref this.bodySolids);
+        madeReady(solids: ref this.shapeSolids);
+        madeReady(solids: ref this.characterSolids);
+    }
+
+    public const fn Optional<RayMet> castRay(F32Vec3 from, F32Vec3 along, const ref CollisionLayerSet collisionLayer,
+                                             const ref RayPasses passes) {
+        uint64 meets = 0;
+        foreach (isize i in collisionLayer.meets()) { meets = meets | (1ui64 << i); }
+        Optional<RayMet> nearest = Optional::None;
+        float32 best = 1.5;
+        foreach (uint64 id in this.bodySolids) {
+            Solid s = this.bodySolids.getRef(key: id);
+            if (passesBody(passes: passes, body: id)) { continue; }
+            this.nearer(solid: s, target: RayTarget::Body(body: BodyId.of(raw: id)), meets: meets, from: from, along: along, best: ref best, nearest: ref nearest);
+        }
+        foreach (uint64 id in this.shapeSolids) {
+            Solid s = this.shapeSolids.getRef(key: id);
+            if (passesBody(passes: passes, body: s.body)) { continue; }
+            this.nearer(solid: s, target: RayTarget::Shape(body: BodyId.of(raw: s.body), shape: ShapeId.of(raw: id)), meets: meets, from: from, along: along,
+                        best: ref best, nearest: ref nearest);
+        }
+        foreach (uint64 id in this.characterSolids) {
+            Solid s = this.characterSolids.getRef(key: id);
+            bool passed = false;
+            foreach (CharacterId c in passes.characters()) { if (c.raw() == id) { passed = true; } }
+            if (passed) { continue; }
+            this.nearer(solid: s, target: RayTarget::Character(character: CharacterId.of(raw: id)), meets: meets, from: from, along: along,
+                        best: ref best, nearest: ref nearest);
+        }
+        return nearest;
+    }
+
+    // `solid` met by the ray nearer than `best`, in a collision layer it meets: kept as `nearest`.
+    const fn void nearer(const ref Solid solid, RayTarget target, uint64 meets, F32Vec3 from, F32Vec3 along, ref float32 best,
+                         ref Optional<RayMet> nearest) {
+        if (!solid.ready || (solid.layers & meets) == 0ui64) { return; }
+        F32Vec3 normal = F32Vec3.zero();
+        float32 fraction = solid.met(from: from, along: along, normal: ref normal);
+        if (fraction >= best) { return; }
+        best = fraction;
+        nearest = Optional::Some(value: RayMet.of(target: target, fraction: fraction, point: from + along * fraction, normal: normal));
     }
 
     public const fn int32 statics() { return this.staticCount; }
     public const fn int32 steps() { return this.stepCount; }
 }
+
+// Whether `body` is one a ray passes.
+fn bool passesBody(const ref RayPasses passes, uint64 body) {
+    foreach (BodyId b in passes.bodies()) { if (b.raw() == body) { return true; } }
+    return false;
+}
+
+// Every solid of `solids` ready for rays.
+fn void madeReady(ref SortedMap<uint64, Solid> solids) {
+    DynamicArray<uint64> ids = DynamicArray.empty();
+    foreach (uint64 id in solids) { ids.add(item: id); }
+    foreach (uint64 id in ids) {
+        Solid s = solids.getRef(key: id);
+        s.ready = true;
+        solids.put(key: id, value: s);
+    }
+}
+
+// What each `Sight` sees, passing itself and what is below it, once at step 1, asked in Update, before the physics world's
+// first step, in Constraints, once its bodies are read back, and in Output: "at x 0 met 0 0 -400 facing 0 0 1 after 350",
+// in whole centimetres, "its own body's" when the collider met is its body's own entity, or "a part's".
+fn string seen(const ref Sight sight, WorldPlace from, Handle me, const ref RayQuery rays) {
+    int32 x = cast<int32>(round(x: from.position().x * 100.0));
+    F32Vec3 ahead = from.rotation().rotate(v: F32Vec3.of(x: 0.0, y: 0.0, z: -1.0));
+    Optional<RayHit> met = rays.closest(from: from, direction: ahead, range: sight.range, layer: sight.layer, ignoring: me);
+    match (met) {
+        case None: { return "at x ${x} met nothing"; }
+        case Some(value: h): {
+            string at = nearestCm(v: h.at.position());
+            string normal = whole(v: h.normal);
+            int32 far = cast<int32>(round(x: h.distance * 100.0));
+            string whose = h.collider.equals(other: h.body) ? "its own body's" : "a part's";
+            return "at x ${x} met ${at} facing ${normal} after ${far}, " + whose;
+        }
+    };
+}
+fn void look(const ref Sight sight, const ref WorldTransform transform, Handle me, const ref Time time, const ref RayQuery rays) {
+    if (time.step != 1) { return; }
+    string met = seen(sight: sight, from: transform.world(), me: me, rays: rays);
+    println(s: "look: " + met);
+}
+fn void watch(const ref Sight sight, const ref WorldTransform transform, Handle me, const ref Time time, const ref RayQuery rays) {
+    if (time.step != 1) { return; }
+    string met = seen(sight: sight, from: transform.world(), me: me, rays: rays);
+    println(s: "watch: " + met);
+}
+fn void glimpse(const ref Sight sight, const ref WorldTransform transform, Handle me, const ref Time time, const ref RayQuery rays) {
+    if (time.step != 1) { return; }
+    string met = seen(sight: sight, from: transform.world(), me: me, rays: rays);
+    println(s: "glimpse: " + met);
+}
+
+// Processors and a hook a test's records name for one refusal each: a ray's query taken by `ref` and by value, asked with
+// no order against what moves the bodies, a world component naming a collision layer, and one asked as a row is made.
+fn void asksByRef(const ref Sight sight, ref RayQuery rays) { }
+fn void asksByValue(const ref Sight sight, RayQuery rays) { }
+fn void tooSoon(const ref Sight sight, const ref RayQuery rays) { }
+fn void windy(const ref Wind wind) { }
+fn void peeks(const ref Peek peek, const ref RayQuery rays) { }
 
 // Each character walks along +X at 1 m/s, falling at the game's own 10 m/s² until it stands.
 fn void walk(ref CharacterMotion motion, const ref CharacterGround ground, const ref Time time) {
