@@ -619,8 +619,8 @@ taken alone, and the share's default is 0.35, the larger scene's, where a wrong 
 about a quarter of a millisecond. Bevy's 0.15 writes the whole buffer from under half this share; Unity's Entities
 Graphics, which always scatters, pays about 2.2 times the whole buffer with every record changed at 10⁵. The first
 assembly, a byte at a time, crossed near 0.10 to 0.12 (10⁵ at 15 %: 2.8 ms against the whole buffer's 2.25), and was
-replaced by a bulk copy a record before the share was set. On the web the share is unmeasured: a frame's GPU time can be read there only by timestamps (`@kama/gpu`'s GPU-6)
-or a submit's completion (its GPU-8), so the web takes the native share until one is built.
+replaced by a bulk copy a record before the share was set. On the web the share is unmeasured: a frame's GPU time can be read there only by timestamps (`@kama/gpu`'s GPU-6,
+built 2026-12-30) or a submit's completion (its GPU-8), so the web takes the native share until it is measured there.
 
 **What a view hands back.** None of the four hands a program the projection a view was drawn with: Godot's picking is
 `Camera3D::project_ray_origin` in its scene layer, Bevy's `Camera.computed` holds the matrices in the main world, and
@@ -706,3 +706,37 @@ compiler, the least of 40 frames. *Placing* is the calls that move them, before 
   of six runs of each in turn, and 18.20 where 17.77 with the machine busier, the least of eight or nine. The change
   timed alone (`f65a2b2`) took 18.31 there, and GFX-27 alone (`887f7e6`) 17.85, so it is this change's. It was not
   traced. With a sixth or none in view the two are within the runs' own spread.
+
+**What the GPU takes, measured 2026-12-31** by its own timestamps (`Renderer.gpuTimes()`, kama-graphics `789147f` on
+`@kama/gpu` 0.1.2; rendering.md § Decided, 2026-12-31). The same machine, driver, compiler and view, one core in use by
+all else before and after each run. *GPU* is the middle of 40 frames, from the first pass's beginning to the last one's
+end, and *CPU* the least; three runs of each agree within 1 % on every GPU time but those under 0.03 ms. *Triangles* are
+both passes'.
+
+| Scene | Instances | In view | Triangles | CPU ms | GPU ms | Depth prepass | Shaded pass |
+|---|---|---|---|---|---|---|---|
+| `one` | 10,000 | all | 240,000 | 0.12 | 0.088 | 0.035 | 0.035 |
+| `mix` | 10,000 | all | 240,000 | 0.70 | 0.057 | 0.018 | 0.019 |
+| `apart` | 10,000 | all | 240,000 | 13.25 | 0.379 | 0.179 | 0.179 |
+| `dense` | 10,000 | all | 61,440,000 | 0.25 | 2.195 | 1.087 | 1.087 |
+| `one` | 100,000 | all | 2,400,000 | 0.87 | 0.614 | 0.297 | 0.298 |
+| `one` | 100,000 | a sixth | 375,624 | 1.04 | 0.119 | 0.050 | 0.050 |
+| `mix` | 100,000 | all | 2,400,000 | 2.03 | 0.246 | 0.114 | 0.114 |
+| `dense` | 100,000 | all | 614,400,000 | 0.90 | 20.226 | 10.102 | 10.102 |
+| `dense` | 100,000 | a sixth | 96,159,744 | 1.06 | 3.185 | 1.583 | 1.583 |
+| `node` | 100,000 | all | 2,400,000 | 6.82 | 0.538 | 0.259 | 0.260 |
+| any | either | none | 0 | | 0.02 to 0.03 | 0.001 | 0.001 |
+
+- **The CPU is the cost in every scene but `dense`:** a frame of 100,000 boxes takes the GPU 0.61 ms and the CPU 0.87.
+- **The depth prepass costs what the shaded pass does** here, a small view under a material with no light.
+- **What shares nothing costs the GPU too:** the 10,000 of `apart` take 0.379 ms where `one`'s take 0.088.
+- **Timing costs about 0.01 ms of the CPU a frame:** the middle difference of the 33 views, three runs timed and three
+  not, by turns. In `apart`, 40 runs of each by turns, 14.88 ms timed and 14.79 not.
+- **Off, it costs nothing:** against `d821986`, six runs of each by turns, the middle difference of the 33 views is
+  0.00 ms. `apart` alone moved, 14.30 ms where it took 15.60, which nothing in the change was meant to do. Not traced.
+- **`apart` at times runs about 1.7 times slower for a stretch, timed or not:** the middle frame of 2 of the 40 runs timed
+  and of 4 of the 40 not. Not traced.
+- **On a page, time a few hundred frames.** A page's GPU idles between frames and lowers its clock, 210 MHz here where the
+  native run holds 2,745. The 100,000 of `one` read 2.24 ms over 40 frames in Chrome for Testing and 2.23 in Firefox, and
+  0.65 and 0.68 over 240, by when the clock is up, where natively they read 0.61 to 0.63. `dense`, which keeps the GPU
+  busy, reads the same everywhere even over 40: 20.23, 20.20 and 20.26.

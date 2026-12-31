@@ -9114,21 +9114,25 @@ commit:
     code, 9,546 B over a record written for the pin. 9,409 B of that is kama's own, measured on `d821986`, where it was
     7,515 B at 0.9.1402, so it is to be looked into before the next bump. Not run on either Mac or on the Windows box.
   - **CI:** kama-gpu's run 53001881419 on `0f9aa1c` is green on all three machines, so 0.1.2 is ready to publish.
-  - **Not timed yet:** another session built on this machine all day, so no time was recorded.
-    `.scratch/instbench/gpu-times/run.sh` takes them, each only while the machine is quiet (`quiet.sh` beside it):
-    `examples/instances` timed and untimed by turns, its page in both pinned browsers, and what the second culling test
-    would save the GPU (`.scratch/cullprobe2/`), which rendering.md's entry of 2026-12-28 asks for. They go in
-    research/graphics.md § 12, the load beside them.
+  - **Measured** on a quiet machine (research/graphics.md § 12): timing costs a frame nothing while it is off and about
+    0.01 ms of the CPU while it is on. 100,000 boxes in view take the GPU 0.61 ms and the CPU 0.87, and 100,000 of 3,072
+    triangles 20.2 and 0.90, so the triangles are the cost there. `.scratch/instbench/quiet.sh` runs a timing only while
+    nothing else is building here, and again if something was.
+  - **The second culling test, measured again** as its entry of 2026-12-28 asked: it never saves more than 2.5 % of the
+    GPU's frame, and pays only for meshes of 10,000 triangles and more. Recommended, and the owner's to decide: left out
+    on the CPU, and tested in the second rung.
 - **Next here,** each the owner's first where it is a decision:
   1. **start here: publish, then push.** `@kama/gpu` 0.1.2 is the owner's to publish from the Mac. Then, here: delete each
      `kama.local.json` in the kama-graphics tree, `kama pkg install` each of its five manifests, commit the locks, which
      name no `@kama/gpu` until then, and push at the owner's word. Its CI takes the package from the registry, so a push
      before that is red. `.siblings` then moves both packages at once, with the engine's and the tool's tests run on it;
   2. **then the track's second rung, culling in compute,** writing the list the draws read now (rendering.md § Decided,
-     2026-12-29, the track, and 2026-12-30, what a renderer built on `@kama/gpu` 0.1.2 must know). Two questions are the
-     owner's first, both read for at source in the track's entry:
+     2026-12-29, the track, and 2026-12-30, what a renderer built on `@kama/gpu` 0.1.2 must know). Three questions are
+     the owner's first, the first two read for at source in the track's entry:
      - what `info()`'s `culled` and `triangles` say once only the GPU knows them;
-     - when a scene is culled on the GPU: always where the device can, or past a size;
+     - when a scene is culled on the GPU: always where the device can, or past a size. The CPU takes 0.87 ms a view to
+       test 100,000, with none in view;
+     - and with them, whether the second culling test goes there, as this session's measurement recommends;
   3. **the members glTF does not define,** named by default, a Warning, once kama's reader can hand back each key it
      skipped (the owner, 2026-12-17; KAMA_GAPS KY-90, kama's KR-595), and nothing until then: kama's `dev` at
      `f7915223` (0.9.1420) has neither KR-595 nor KR-532's step 2, and the pin stays 0.9.1232. Since 0.9.1377 it writes

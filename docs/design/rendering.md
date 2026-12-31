@@ -8487,6 +8487,21 @@ the chat that day.
       The second test breaks even where that and the CPU's 0.42 µs come to 1.8 to 6.7 µs an instance, which a mesh of
       thousands of vertices may reach and a box of 12 triangles does not. It is measured again once GPU time per pass
       is built, this part's fourth piece, on meshes of real size. No API names the shape, so it returns with no break.
+    - **Measured again with the GPU's own times** (2026-12-31, `.scratch/cullprobe2/` on the Linux box, a quiet machine, 30
+      frames by turns, two runs within 0.01 ms of each other): the same frame with the instances the second test would
+      leave out, and without them. Boxes 0.2 thick at a random yaw, a sixth in view:
+
+      | Instances | Long | Drawn | of them out of view | GPU ms saved, at 3,072 triangles | 10,800 | 40,368 |
+      |---|---|---|---|---|---|---|
+      | 10⁴ | 8 | 2,214 | 44 | 0.01 of 0.52 | 0.03 of 1.53 | 0.11 of 5.66 |
+      | 10⁵ | 8 | 21,071 | 99 | 0.02 of 4.30 | 0.08 of 14.18 | 0.24 of 53.49 |
+      | 10⁵ | 40 | 22,571 | 546 | 0.11 of 4.61 | 0.37 of 15.17 | 1.39 of 57.31 |
+
+      It costs the CPU 0.025 ms at 10⁴ and 0.16 to 0.25 at 10⁵. So under 10,000 triangles a mesh it never pays. At 10⁴ it
+      breaks even near 10,800 and saves four times its cost at 40,368; at 10⁵ it pays only for the longest boxes, of
+      10,800 and more, in frames that already take the GPU 15 ms and up. It never saves more than 2.5 % of the GPU's
+      frame. **Recommended, for the owner:** left out on the CPU, and tested in the second rung, where the GPU tests each
+      instance's own box, as Bevy's does.
     - **The kept box against none** (the owner's "we may need to test this out"): the geometry's own box turned by the
       matrix, tested on every instance with nothing kept, took 14 to 17 ns an instance a view and left out exactly
       what the two tests together did. Against the kept box's 7 to 9 ns and its 12 ns a `place`, it wins only where
@@ -9072,6 +9087,10 @@ the chat that day.
     - **On the web a player's Chrome rounds each time to 100 microseconds;** the pinned runs do not. Chromium turns the
       rounding on at its safe level alone (`webgpu_decoder_impl.cc:1558` at 157.0.8103.50), and `--enable-unsafe-webgpu`,
       which those runs pass, is not that level. Firefox 160 gave times finer than that too.
+    - **What it costs a frame:** nothing while it is off, the middle difference from `d821986` over 33 views 0.00 ms, six
+      runs of each by turns, and about 0.01 ms of the CPU while it is on (research/graphics.md § 12, 2026-12-31, with
+      what each scene takes the GPU). On a page a run of a few hundred frames
+      is needed, as an idle GPU lowers its clock.
     - **Its web code is 4,032 B of the cube's 255,227,** 800 of them `@kama/gpu` 0.1.2's own, so 3,232 for the times. It is
       in every program that draws, as a program turns it on as it runs.
     - **Held by** 58 cases, 3 of them in the window, and 87 mutations, 6 of them run in a browser, each caught, two once a
