@@ -1532,6 +1532,24 @@ laid out c5:
 - **Audio's gate ran the machine out of memory,** beside kama's own session, and VS Code froze. Two of its 5,701 checks failed of
   that alone.
 
+**The 115th session** ran what it could of the `const` port on the Windows box, and wrote creating and destroying entities.
+- **kyoten's engine passes on the port:** 2,398 cases natively in debug on kama 0.9.1523, none failed, one of them written
+  another way for KY-111, a read of a list's element inside another read's arguments, which stops the program.
+- **`@kama/gpu`:** the native cases, debug, release and without DXC, and the pages in Edge and Chrome for Testing, debug and
+  release, none failed. Firefox's two legs are left.
+- **`@kama/graphics`:** every native part of its gate, 4,765 checks, none failed, and its web builds but the release test page.
+  No page has run. Its cube's web code is recorded at 265,427 B, 10,200 more, of which 6,463 are kama's check at each element
+  read through a `Shared`'s object (kama-audio's KAUD-33).
+- **KYR-105 is written and not proven:** the lookup, the two queues, the tool's half, and a world of the `worlds` fixture,
+  `spawned`, whose lines were worked out by hand first. Its lookup's and queues' 64 cases pass and the tool builds; no fixture
+  has run, and `kama check` of the engine with it has not finished. It is on the branch `kyr-105` of the scratch copy, in
+  `.scratch/s114/m/kyoten-105`.
+- **Settled as it was written, for the owner to object to:** a component holding an `isize`, a `usize`, a C `long` or a pointer is
+  refused at build, since a chunk would hold more of its rows on one platform than on another and entities would be ordered
+  otherwise; and a prefab that names a file may not be created while a game runs until it is decided when its files load.
+- **The machine ran out of memory for the rest:** 1 to 2 GB were free of 12. Windows' kernel held 7 GB after three days up, most
+  of it records of open files, five million of them, by what is not known. A restart frees it, and the gates wait for one.
+
 **Next:**
 - **Under way on the Windows box: kama's `const` rules** (KYR-107; the owner, 2027-01-01: "This session, all seven").
   Every `@kama` package, kyoten and both examples move past kama's KR-532 at once, each package under a row it claims.
@@ -1539,24 +1557,28 @@ laid out c5:
   among it, and the Mac none in kama-audio.** The owner cuts a kama release once its CI is green; the Mac then publishes
   window, image, jolt and audio, then gpu and imagediff, then graphics; and kyoten's pin moves last. This is the answer
   to the Linux box's Next, item 2. **What is left, in order:**
-  1. **kama's CI, which its release waits on:** red on `68efb3d8` in the "Test suite" step on macOS and Linux (run 53169181422),
-     with a newer commit, `60f1320a`, queued. A release past `e6635a99` means the compiler built again at its tag, and each check again.
-  2. **CI on kama-audio's `c9b89c0`,** its browser legs above all.
-  3. **The gates of `@kama/gpu` and `@kama/graphics` on the Windows box,** one at a time: `NEED_MB=2000 bash
-     .scratch/s114/guarded.sh kama-gpu`, from a UCRT64 login shell, with nothing else building. `@kama/graphics`' tests have only been
-     checked on the new kama, never run. Look into its cube's web size before recording it: 9,409 B over its record on kama 0.9.1420,
-     from kama alone.
+  1. **kama's CI, which its release waits on:** on `60f1320a` red on macOS alone, in the "Test suite" step (run 53182771753),
+     with `87e4c74a` running (53197381493). A release past `e6635a99` means the compiler built again at its tag, and each check again.
+  2. **CI on kama-audio,** the Mac's: `c9b89c0` was red on its size and instruction records alone, and `8232ec7` (AUD-66) holds
+     what the Mac found, running as 53197268767. Its `FEATURES.md` still quotes the sizes before, which its gate fails.
+  3. **What is left of the gates of `@kama/gpu` and `@kama/graphics` on the Windows box,** after a restart, one at a time from a
+     UCRT64 login shell with nothing else building: gpu's Firefox legs, `ONLY=firefox bash .scratch/s115/gpu-legs.sh`, and
+     graphics' web part, `bash .scratch/s115/gfx-web.sh` with `KG_GATE_INNER=1`, or its whole gate through
+     `.scratch/s114/guarded.sh`. Each install changes their `kama.lock` files, which are put back with git.
   4. **Published from the Mac once the release is out:** window, image, jolt and audio, at the commits above. Then gpu and
      imagediff: their `kama.local.json` files removed (`.scratch/s114/local-real.py <repo> off`), their locks made on the
      published versions, pushed, published. Then graphics, the same way.
-  5. **kyoten:** the tool's fixtures, the hello cube, fps and vr checked and run on the scratch copy, then the port and the bump in one
+  5. **kyoten:** Jolt's adapter's tests, the tool's fixtures, the hello cube, fps and vr checked and run on the scratch copy
+     (`.scratch/s115/port.sh`, `.scratch/s115/tool.sh kyoten <step>…`), then the port and the bump in one
      push, the examples first, its web sizes measured last.
 - **For the Mac, once it has published:** native windows on macOS, which the owner gave it on 2027-01-01 ("mac does mac";
   target-platforms.md § Decided, that day's entry): WIN-12's Cocoa handle, GPU-11's `CAMetalLayer` surface on it, and pads
   through SDL3. Claim each row by its half; the Linux box takes Linux's. GPU-11 waits for kama-gpu's GPU-23.
 - **CI on the 113th session's push** (`f6cd906`) is green on every leg (run 53101282423).
-- **Then creating and destroying entities,** which the probe may start while the release is awaited (KYR-105; components.md § Decided, 2027-01-01): `ref Create<P>` and `ref
-  Destroy`, refused by the tool as not built yet. Bullet marks and sparks for fps's gun are its first use. Then slice B (KYR-12).
+- **Then creating and destroying entities,** written by the 115th session and to be proven (KYR-105; components.md § Decided, 2027-01-01): `ref Create<P>` and `ref
+  Destroy`, refused on `main` as not built yet. First `.scratch/s115/tool.sh kyoten-105 fix-refusal:processors fix-worlds`, then the fixtures whose
+  hand-written callers changed, its mutations, the handle probe on wasm, and both games' web sizes, since every world now holds its prefabs.
+  **To ask:** when the files of an entity made while a game runs load. Bullet marks and sparks for fps's gun are its first use. Then slice B (KYR-12).
   - **Decided, in components.md, so not asked again:** both apply at the end of their phase, sorted by chunk; a removal moves
     the chunk's last row into the gap (question 4); every table has a ceiling, a full one refuses by default, and evicting the
     oldest is an opt-in of its budget (question 6); a queue creates its prefab's family, started from `const ref Prefabs`
