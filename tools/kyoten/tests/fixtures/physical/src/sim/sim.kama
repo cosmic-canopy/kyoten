@@ -25,7 +25,7 @@ import {
 };
 
 export { Fake, Door, Pushed, DrawnLate, drawLate, walk, slide, report, moving, movingChild, counted, looked, push, shove, boost, dropped,
-         Sight, Shut, Wind, Peek, look, watch, glimpse, asksByRef, asksByValue, tooSoon, windy, peeks };
+         Sight, Lens, Shut, Wind, Peek, look, watch, glimpse, through, asksByRef, asksByValue, tooSoon, windy, peeks };
 
 // `collisionLayer` as "in 1 meets 0,2", or "in 4 meets none".
 fn string numbersOf(const ref CollisionLayerSet collisionLayer) {
@@ -61,6 +61,13 @@ type value Sight {
     @field public CollisionLayerId layer;
     @field public float32 range = 100.0;
     public default ctor make() { this.layer = CollisionLayerId.make(); }
+}
+
+// A collision layer in a component with no default, which the loader reads whole. `through` prints its number.
+@generate(Serializable, Deserializable)
+type value Lens {
+    @field public CollisionLayerId layer;
+    public ctor of(CollisionLayerId layer) { this.layer = layer; }
 }
 
 // What a test's records name for one refusal each: a component keeping its collision layer to itself, a world component
@@ -508,9 +515,10 @@ fn void madeReady(ref SortedMap<uint64, Solid> solids) {
     }
 }
 
-// What each `Sight` sees, passing itself and what is below it, once at step 1, asked in Update, before the physics world's
-// first step, in Constraints, once its bodies are read back, and in Output: "at x 0 met 0 0 -400 facing 0 0 1 after 350",
-// in whole centimetres, "its own body's" when the collider met is its body's own entity, or "a part's".
+// What each `Sight` sees, passing itself and what is below it, asked once in each phase: in Update at step 0, before the
+// physics world's first step, and at step 1 in Constraints, once its bodies are read back, and in Output: "at x 0 met 0 0
+// -400 facing 0 0 1 after 350", in whole centimetres, "its own body's" when the collider met is its body's own entity, or
+// "a part's".
 fn string seen(const ref Sight sight, WorldPlace from, Handle me, const ref RayQuery rays) {
     int32 x = cast<int32>(round(x: from.position().x * 100.0));
     F32Vec3 ahead = from.rotation().rotate(v: F32Vec3.of(x: 0.0, y: 0.0, z: -1.0));
@@ -527,7 +535,7 @@ fn string seen(const ref Sight sight, WorldPlace from, Handle me, const ref RayQ
     };
 }
 fn void look(const ref Sight sight, const ref WorldTransform transform, Handle me, const ref Time time, const ref RayQuery rays) {
-    if (time.step != 1) { return; }
+    if (time.step != 0) { return; }
     string met = seen(sight: sight, from: transform.world(), me: me, rays: rays);
     println(s: "look: " + met);
 }
@@ -540,6 +548,11 @@ fn void glimpse(const ref Sight sight, const ref WorldTransform transform, Handl
     if (time.step != 1) { return; }
     string met = seen(sight: sight, from: transform.world(), me: me, rays: rays);
     println(s: "glimpse: " + met);
+}
+fn void through(const ref Lens lens, const ref Time time) {
+    if (time.step != 0) { return; }
+    uint32 number = lens.layer.number();
+    println(s: "through: ${number}");
 }
 
 // Processors and a hook a test's records name for one refusal each: a ray's query taken by `ref` and by value, asked with
