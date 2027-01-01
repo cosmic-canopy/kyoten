@@ -4227,6 +4227,50 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
   - **Why then:** bullet marks, sparks, projectiles and enemies that die all stand on them, and slice B measures replay and
     the world hash, which a world whose entities come and go tests harder. What it costs is that slice B starts later.
   - **Rejected:** (B), before the weapon, which puts off having something to play; and (C), after slice B.
+- **2027-01-01, the owner: questions 69 to 73, how entities are created and destroyed while a game runs** (KYR-105; the 114th
+  session, asked in full in the chat). The owner: "I assume your recs are the production grade solutions? if so all as
+  recommended", so each is its (A), and none is a stopgap. None is built yet. This adds to 2026-11-07's queues (question 8):
+  processors run on many threads, so a create or a destroy is queued and applied as its phase ends.
+  1. **69: `add` answers the new entity's handle at once, the same on every machine.** `l.flying = missiles.add(prefab: m);`, for a
+     launcher that must know its own missile.
+     - **How:** each block of rows draws handles from its own share of the numbers, dealt before its processor runs, so which
+       thread ran first changes nothing. **A probe proves this before anything is built on it,** serial against parallel; if
+       it does not hold, the question comes back to the owner.
+     - **The handle answers `Gone` until the phase ends,** as a reserved one does (2026-12-13, question 2), and for good where
+       the table was full. Refusals are counted by step, and a debug build prints one line a run, naming the budget to raise.
+     - **Rejected:** an `add` that answers nothing, with which no launcher finds its missile. One shared counter, as Bevy and
+       flecs have, numbers entities by which thread came first, and randomness is keyed by handle and ties break by it.
+  2. **70: a prefab may state its own budget, and a scene's layer lays over it.** `"bulletMark": { "budget": { "max": 64,
+     "whenFull": "EvictOldest" } }`, in `BudgetRecord`'s fields, which a layer's `budgets` already has.
+     - **With none written, a prefab some processor creates gets one chunk past what the records place:** up to 128 entities,
+       fewer where a row is large, so a first spawner works with nothing written. `whenFull` stays `Refuse` by default.
+     - **Why the prefab:** how many of a thing there may be is mostly a fact of the thing, said once, as its layer is
+       (2026-11-07). **Rejected:** the scene alone, with the build refusing a prefab that has none: every scene repeats it.
+  3. **71: the engine ends an entity after a time, by a component,** `"Lifetime": { "seconds": 20 }`.
+     - It counts the simulation's steps, so it stops while the game is paused and replays exactly. A game that names it
+       nowhere carries none of it. **Rejected:** each game's own processor, the same few lines in nearly every one.
+  4. **72: one is created as another's child through a queue of its own,** `ref CreateChild<BulletMarkPrefab> marks` and
+     `marks.add(prefab: m, parent: hit.collider, at: place);`, for a mark on a crate that is then pushed.
+     - **The place is the world's,** as a ray's hit gives it, and the engine works out where that is on the parent.
+     - **The prefab's record says it is made to be attached,** so the build refuses the queue that does not fit it.
+     - **A parent destroyed in the same phase** leaves its child not made, its handle `Gone`, and counted.
+     - **Rejected:** one queue with an optional parent, where a parent forgotten shows only in play.
+  5. **73: as a phase ends, destroys apply first, then creates, then sent values.**
+     - A row freed is there for the new entity of a full table; a value sent to an entity destroyed in the phase is dropped
+       and counted as `Gone`, as one to an entity already gone is; and one sent to an entity created in it arrives.
+     - **Rejected:** the order the processors asked in, which makes the result hang on how they are ordered; and sent values
+       first, whose last hit on a dying entity does nothing unless a hook reads it.
+  - **Peers, read at source or in their manuals** (2027-01-01):
+    - **Bevy 0.16.1** (`bevy_ecs`' `commands/mod.rs`, `entity/mod.rs`): `spawn` reserves the entity at once, from a counter
+      every thread shares. `despawn` takes its children too, and warns where the entity is gone already.
+    - **flecs 4.0.5** (`docs/Manual.md` § Deferred operations): a new entity's id is answered at once, from the world's one
+      counter. A change to an entity deleted meanwhile is ignored, and a child made for a deleted parent is deleted.
+    - **Unity:** Entities 1.4's command buffer answers a stand-in, replaced by the real entity at playback, with "no way to
+      determine" the real one after; its commands play back by a sort key, whatever the threads did. `Object.Destroy(obj, t)`
+      ends one after a time, by the game's own time scale; `Instantiate` takes a place in the world and a parent.
+    - **Godot 4.4:** `queue_free` deletes a node and its children as the frame ends; a `SceneTreeTimer` gives the time.
+    - **Unreal:** Mass reserves handles in batches (`BatchReserveEntities`) and applies its command buffer as a processing
+      batch ends. An actor's life span is *(from memory, not checked)*.
 - **2026-12-19, the owner: each level of the world reports its loading, and each layer says where its entities appear**
   ([content-delivery-tool.md](content-delivery-tool.md) § Decided, 2026-12-19, question 14, the asynchronous load's,
   with its reasons and peers). This adds to 2026-11-06's scenes, zones and layers:

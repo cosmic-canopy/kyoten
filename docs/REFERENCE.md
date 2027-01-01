@@ -312,7 +312,8 @@ The generator reads the types from the compiler and refuses any other.
 | `ref W`, `const ref W` (W a world component) | the world's or the zone's one W | writes or reads W |
 | `Handle` | this entity's handle | nothing |
 | `const ref PreviousValue<C>`, `const ref CurrentValue<C>` | any entity's C, as of the last step or live; one is always written | nothing to wait for, or after C's writers |
-| `ref Create<P>` (P a prefab's generated type, `BulletPrefab`), `ref Destroy`, `ref Add<C>`, `ref Remove<C>` | queued structural changes, applied at the end of the phase | adds or removes rows |
+| `ref Create<P>` (P a prefab's generated type, `BulletPrefab`), `ref Destroy`, `ref Add<C>`, `ref Remove<C>` | queued structural changes, applied at the end of the phase; a create's `add` answers the new entity's handle at once (2027-01-01, not built yet) | adds or removes rows |
+| `ref CreateChild<P>` (P a prefab made to be attached) | creates one as the child of an entity already there, at a place in the world: `marks.add(prefab: m, parent: hit.collider, at: place)` (2027-01-01, not built yet) | adds rows |
 | `ref SendValue<C>` | sends a whole C to other entities, combined as C's record says and delivered at the end of the phase | writes C at the end of the phase |
 | `ref PlaySound` | asks for a one-off sound, at a place, on an entity or with none, played once the step has settled ([audio.md](design/audio.md) § Decided, 2026-12-28); a processor of any phase takes it, Output's too, and a hook does not | nothing |
 | `const ref RayQuery` | asks what a ray meets first, answered at once: from a place, along a direction, for a range, cast as one collision layer, passing one entity and all below it ([physics.md](design/physics.md) § Decided, 2026-12-31). A processor of any phase takes it, in a game that names a physics backend, and a hook does not | reads the physics world |
@@ -335,7 +336,8 @@ fn void fly(Transform at, const ref Shot s, Handle me, const ref PreviousValue<W
 }
 ```
 
-- **Every queue adds with `.add(…)`,** and what it queues applies at the end of the phase, sorted by chunk.
+- **Every queue adds with `.add(…)`,** and what it queues applies at the end of the phase, sorted by chunk: destroys first,
+  then creates, then sent values (components question 73, 2027-01-01).
 - **`Create<BulletPrefab>` creates `bullet`'s family:** `bullet` and its variants with the same components, a mod's
   included. A component field of type `BulletPrefabId`, written in records as a prefab's name, lets data choose:
   `BulletPrefab b = prefabs.bullet(id: t.shot); b.transform = at; bullets.add(prefab: b);`.
@@ -526,7 +528,7 @@ content/
 | World | an entry per world component, keyed by its type name as a prefab's components are, its values laid over the component's `default ctor` layer by layer, field by field, when a world starts; the engine's sets `Environment`'s ambient light, white at 0.5 (rendering.md § Decided, 2026-12-04) |
 | Scene | `inBuild` (true); `zoneSize` in whole metres (64); `zoneShape`, `Square` or `Cube` (Square); `layers`; `limits`; `bounds`, `{from, to}` in zones (the box around its zone files; none with a world generator); `worldGenerator`, a function by kama path (none) |
 | Layer | `spatial` (true); `simulated` (true; false is drawn only); `rings`, `{from, to}` (every loaded ring); `start`, `Active`, `Loaded` or `Off` (Active); `groups`, nested; `budgets` by prefab; `readOnly` (false; true: processors read it and never write it, and it is never saved) |
-| Budget | `max` per zone, or for the scene in a non-spatial layer; `grow` (false: reserved up front); `whenFull`, `Refuse` or `EvictOldest` (Refuse) |
+| Budget | `max` per zone, or for the scene in a non-spatial layer; `grow` (false: reserved up front); `whenFull`, `Refuse` or `EvictOldest` (Refuse). A prefab may state its own, `budget`, which a layer's `budgets` lays over (2027-01-01, not built yet) |
 | Layer group | `on` (true); `groups`, nested |
 | Limit, a count rule | `per`, `World`, `Zone` or `Layer`; `prefabs`; `max` |
 | Zone | `place`: placements keyed by placed name |
@@ -585,7 +587,8 @@ that compiles in CI.
 |---|---|
 | Put something in the world when a zone loads | a placement in the zone's record |
 | Define a kind of thing | a prefab record; a variant starts `from` another |
-| Create one while the game runs | `Create<P>` |
+| Create one while the game runs | `Create<P>`, or `CreateChild<P>` for one attached to an entity already there |
+| End one after a time | the `Lifetime` component (2027-01-01, not built yet) |
 | Change another entity | send it a component's value, `SendValue<C>` |
 | Read another entity | a lookup, in one of the two read modes |
 | Read input | the `Actions` component, with bindings in records |

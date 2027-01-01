@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2026-12-31, the 113th session's end)
+## Where it stands (2027-01-01, the 114th session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -1518,26 +1518,50 @@ laid out c5:
   asked its ray a step later than its name says. 2 are equivalent: an ignored body or character not passed from the start
   is passed as it is met, for the same answer at one cast more.
 
+**The 114th session** moved four of the seven packages past kama's `const` rules (KYR-107), and the other three but for their gates.
+- **Pushed,** each on kama 0.9.1523 (`e6635a99`) and ready to publish: `@kama/window` 0.1.1 (`3ac4fab`), `@kama/image` 0.1.5
+  (`27bcd00`) and `@kama/jolt` 0.1.5 (`b47ab17`), each with its whole gate passed on Windows, and `@kama/audio` 0.2.0
+  (`c9b89c0`), whose browser legs are CI's.
+- **Ported in the Windows box's checkouts, not pushed:** `@kama/gpu` 0.1.3, whose `compilationInfo()` is a `const fn` again,
+  `@kama/imagediff` 0.1.1, and `@kama/graphics` 0.3.0, whose getters hand back read-only handles beside `Mut` twins. They check
+  clean. Their CI installs what they name from the registry, so they are pushed once that is published.
+- **kyoten's own port is on a scratch copy there,** `.scratch/s114/m/kyoten`: the engine, 33 refusals fixed, its tests, Jolt's
+  adapter and the tool check clean. Nothing of it has been run.
+- **Questions 69 to 73 are decided,** each its (A): how entities are created and destroyed (components.md § Decided, 2027-01-01).
+- **KY-110:** a loop over the list a method returns by value freezes the method's receiver.
+- **Audio's gate ran the machine out of memory,** beside kama's own session, and VS Code froze. Two of its 5,701 checks failed of
+  that alone.
+
 **Next:**
 - **Under way on the Windows box: kama's `const` rules** (KYR-107; the owner, 2027-01-01: "This session, all seven").
   Every `@kama` package, kyoten and both examples move past kama's KR-532 at once, each package under a row it claims.
   **Until it is pushed, the Linux box starts no work in kama-graphics, kama-gpu or kama-image, its culling in compute
   among it, and the Mac none in kama-audio.** The owner cuts a kama release once its CI is green; the Mac then publishes
   window, image, jolt and audio, then gpu and imagediff, then graphics; and kyoten's pin moves last. This is the answer
-  to the Linux box's Next, item 2.
+  to the Linux box's Next, item 2. **What is left, in order:**
+  1. **kama's CI, which its release waits on:** red on `68efb3d8` in the "Test suite" step on macOS and Linux (run 53169181422),
+     with a newer commit, `60f1320a`, queued. A release past `e6635a99` means the compiler built again at its tag, and each check again.
+  2. **CI on kama-audio's `c9b89c0`,** its browser legs above all.
+  3. **The gates of `@kama/gpu` and `@kama/graphics` on the Windows box,** one at a time: `NEED_MB=2000 bash
+     .scratch/s114/guarded.sh kama-gpu`, from a UCRT64 login shell, with nothing else building. `@kama/graphics`' tests have only been
+     checked on the new kama, never run. Look into its cube's web size before recording it: 9,409 B over its record on kama 0.9.1420,
+     from kama alone.
+  4. **Published from the Mac once the release is out:** window, image, jolt and audio, at the commits above. Then gpu and
+     imagediff: their `kama.local.json` files removed (`.scratch/s114/local-real.py <repo> off`), their locks made on the
+     published versions, pushed, published. Then graphics, the same way.
+  5. **kyoten:** the tool's fixtures, the hello cube, fps and vr checked and run on the scratch copy, then the port and the bump in one
+     push, the examples first, its web sizes measured last.
 - **CI on the 113th session's push** (`f6cd906`) is green on every leg (run 53101282423).
-- **Start here: creating and destroying entities** (KYR-105; components.md § Decided, 2026-12-31): `ref Create<P>` and `ref
+- **Then creating and destroying entities,** which the probe may start while the release is awaited (KYR-105; components.md § Decided, 2027-01-01): `ref Create<P>` and `ref
   Destroy`, refused by the tool as not built yet. Bullet marks and sparks for fps's gun are its first use. Then slice B (KYR-12).
   - **Decided, in components.md, so not asked again:** both apply at the end of their phase, sorted by chunk; a removal moves
     the chunk's last row into the gap (question 4); every table has a ceiling, a full one refuses by default, and evicting the
     oldest is an opt-in of its budget (question 6); a queue creates its prefab's family, started from `const ref Prefabs`
     (question 8); a parent destroyed destroys its children; a tree's handles are reserved before its rows are made; and the
     budget's `max` counts on top of what records place.
-  - **Left open there, to be read for in the peers and asked in full first,** numbered from 69: whether `add` answers the new
-    entity's handle at once, and how a processor sees a refusal; how a budget's `max` is written, and what a prefab with none
-    may create; whether the engine ends an entity after a time, or a game's own processor does; how one is created as the
-    child of an entity already there, a mark on a crate that moves; and the order of creates, destroys and sent values at a
-    phase's end, one sent to an entity destroyed in that phase among them.
+  - **Questions 69 to 73 are decided** (2027-01-01): `add` answers the handle at once, a prefab may state its own budget, the
+    engine has a `Lifetime`, `CreateChild<P>` attaches one to an entity already there, and destroys apply before creates,
+    creates before sent values. **Build first the probe 69 stands on:** handles dealt to each block of rows, the same serial and parallel.
   - **What is there:** `Lookup.reserve()`, `place` and `retire` (`engine/src/world/lookup.kama`), and the loader's
     `create_<family>` and tree functions in the generated world. With `Destroy` refused, no game has yet had an entity
     leave while it runs, so a body, a sound on an entity and a drawn row each need cases for one that does. One mutation
