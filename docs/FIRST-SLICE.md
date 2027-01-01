@@ -3330,9 +3330,10 @@ kyoten takes it; the owner's plan approved, and three questions answered). **A s
 - **CI:** kama-audio's run on `06dc7a7` (53033466447) passed on Windows, and failed on Linux by two instruction counts alone,
   recorded since, and on the Mac by two faults of the tests, mended in `7f059c3`: a page case took a 44,100 Hz context for
   one of 48,000, and nine debug browser runs were ended at 300 s with their program still compiling, which a web build does
-  afresh, one C file at a time (KY-102). Its run on `7f059c3` is 53058859118, and kyoten's on this session's commit 53058935158.
+  afresh, one C file at a time (KY-102). Its run on `7f059c3` (53058859118) and kyoten's
+  on `bcf2d8e` (53058935158) are green on every job.
 - **The next session starts here:**
-  - *First,* read kama-audio's newest run and kyoten's: this session's own were not read to their end.
+  - *First,* the owner's ear on the bend, as above, when they have a headset on.
   - *Then the package again,* `../kama-audio/AGENTS.audio.md` § Where things stand, its **Next**: step 7's head-relative sounds and
     several listeners, which open with a question for the owner, and sfx's uses.
 
