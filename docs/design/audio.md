@@ -778,3 +778,21 @@ stay kyoten's.
     over sooner.
   - **It is smooth at any frame rate.** Each frame aims the pitch at where the two will be over the next two, so it moves
     along the bend rather than in a step a frame, and it is aimed by when the sound device will take it, which is not even.
+- **2027-01-01, the owner: two players on one pair of speakers hear a blend, FMOD Studio's rule, and a headset for each player is a
+  second feature on top** (`@kama/audio`'s AUD-30, step 7g, its decision 138; asked in the chat: "It sounds like option 1 is the
+  production answer?", and "is it possible for each player to have headphones as well and thus multiple listeners?").
+  - **The problem.** Two players share a screen and its speakers, and a footstep 4 m to the left of one is 5 m to the right of the
+    other. By the nearer alone it is hard left, and as the enemy runs between them it jumps from one speaker to the other.
+  - **What is heard.** It is as loud as for the nearest player, and in both speakers, more on that player's side. Distance, air, the
+    pitch's bend and which sound gives way are the nearest's too. Nothing jumps as anyone moves, and one too far to hear it
+    changes nothing.
+  - **Each listener has a weight,** 0 to 1, so a game fades from one camera to another, and each emitter says which listeners hear
+    it, so a sound can be one player's alone.
+  - **A sound may be fixed to the head:** a radio in a helmet, or the player's own gun at the lower right, stays there as the player
+    turns. It is the emitter's setting, so one gunshot plays in the world and in the player's hands.
+  - **One listener costs what it did,** its sound the same to the bit. Each more takes 14 KB, and at most eight are heard at once.
+  - **A headset for each player** needs a mix for each listener sent to a device of its own, as Wwise does it. It waits for the
+    package's choice of an output device (its AUD-65, after AUD-30's step 12). On the web only Chrome and Edge can send a page's
+    sound to a chosen device. Players each on their own machine need neither: each machine has one listener.
+  - **kyoten's half is open:** how a game says which `Listener` is which player's, and that a `SoundSource` is fixed to the
+    head. It waits for split screen's own row and for kyoten's pin, which cannot read the package on kama 0.9.1523 yet.
