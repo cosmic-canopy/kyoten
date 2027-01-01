@@ -9224,7 +9224,7 @@ commit:
     `.scratch/kama-dev2-src` is built at `e8ed6278`, 0.9.1514, and `.scratch/kama-dev-src` stays at `f7915223`.
 - **WIN-12's Linux half, the X11 handle and the pads** (2027-01-01, in `../kama-window-linux`, a worktree of kama-window,
   so `../kama-window` stays where kyoten builds on it; kama 0.9.1523, `.scratch/kama-dev3-src`). Three commits, `d8f892f`,
-  `af795c0` and `3537978`:
+  `af795c0` and `3537978`, pushed at the owner's word, CI green on Linux, Windows and macOS (run 53218792352):
   - **The handle:** `nativeHandle()` answers Xlib's display and window. wgpu-native drew on it under Xvfb, on lavapipe and
     on the 4090, every pixel read back right, so GPU-11's Linux half has what it needs.
   - **A window opened unfocused took the focus under GNOME,** which the rule that a test never takes it rests on.
@@ -9234,8 +9234,8 @@ commit:
     again with no udev library. **No real controller yet,** and none read through hidraw, as a DualSense is.
   - **Counts:** 340 cases under Xvfb, where 264 ran, 239 with no display and 221 under node, debug and release, in the
     package's whole gate but its browser legs, which are CI's on macOS; and the 340 in debug on kama's `dev` at
-    `87e4c74a` (0.9.1524). Windows' compiled SDL sources are the ones it had. Windows and macOS are CI's to prove: here
-    the changed C only compiles for each.
+    `87e4c74a` (0.9.1524). Windows' compiled SDL sources are the ones it had. Windows and macOS, where the changed C was
+    only compiled here, and the browser legs are proved by CI.
   - **To run again here:** `.scratch/win12/t.sh [release]` builds and runs the tests, `.scratch/win12/focus/nested.sh
     <program>` runs one under GNOME on a virtual display, and `.scratch/win12/pad/padmake` makes the kernel's pad.
 - **Next here,** each the owner's first where it is a decision:
@@ -9254,14 +9254,18 @@ commit:
   2. **then native windows on Linux, before the rung** (the owner, 2027-01-01: "I suppose we do linux here and mac does
      mac?"; target-platforms.md § Decided, that day's entry): WIN-12's Linux half and GPU-11's, each claimed by its half,
      with the owner's word for each push:
-     - **the X11 handle and the pads are built** (above), in the version after `0.1.1`, which is published from the Mac at
-       `3ac4fab`. Read their CI on Windows and macOS first;
-     - **then the surface,** once kama-gpu's GPU-23 is pushed: `gpuseam_create_surface` takes kinds 1 and 5 alone, and
-       wgpu-native has an Xlib source, which `.scratch/win12/surface/` draws through. This desktop is X11 on the 4090, and
-       CI's is Xvfb on lavapipe;
-     - **then a real controller,** passed into this VM from virt-manager by the owner, a DualSense if there is one; and
-       GLFW's Wayland backend, whose headers `wayland-scanner` makes and is not installed here. A run that takes the focus
-       says so first;
+     - **the X11 handle and the pads are built and pushed** (above), in the version after `0.1.1`, which is published from
+       the Mac at `3ac4fab`;
+     - **the session starts by reading kama-gpu's origin.** With GPU-23 pushed, **the surface** is next, GPU-11's Linux
+       half, its row claimed first: `gpuseam_create_surface` takes kinds 1 and 5 alone, and wgpu-native has an Xlib source,
+       which `.scratch/win12/surface/` draws through. This desktop is X11 on the 4090, and CI's is Xvfb on lavapipe;
+     - **until then, two things that wait on nothing of the Windows box's:**
+       - **a real controller,** passed into this VM from virt-manager by the owner, a DualSense if there is one:
+         `.scratch/win12/pad/` has the program that reads it. A few minutes of the owner's time, at a session's start;
+       - **GLFW's Wayland backend** (kama-window's ROADMAP_DETAIL § WIN-12). This machine lacks `libwayland-dev` and the
+         `wayland-scanner` that comes with it, whose install asks for the owner's password. **One question for the owner
+         first:** whether the package carries Wayland's and xkbcommon's headers, as it does udev's, or every Linux
+         machine that builds it installs them, CI's among them. A run that takes the focus says so first;
   3. **then everyday three.js, before the rung** (the owner, 2027-01-01, "yes to all three"; rendering.md § Decided, that
      day's entry, from the audit against r188, research/graphics.md § 13), all in kama-graphics:
      - **first its rows:** `python3 .scratch/audit-r188/apply-rows.py ../kama-graphics` puts the 15 into FEATURES.md and
