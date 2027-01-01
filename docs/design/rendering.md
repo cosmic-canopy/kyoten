@@ -9091,6 +9091,12 @@ the chat that day.
       runs of each by turns, and about 0.01 ms of the CPU while it is on (research/graphics.md § 12, 2026-12-31, with
       what each scene takes the GPU). On a page a run of a few hundred frames
       is needed, as an idle GPU lowers its clock.
+    - **Natively a Mac has none for now.** `@kama/gpu` 0.1.2 as published (`069f1a9`) offers no timestamps there, since wgpu
+      reads them before the GPU has written them (its #11237; kama-gpu's AGENTS.gpu.md item 24, GPU-22): on kyoten's Mac Mini
+      42 of 100 passes read 0. `supportsTimestamp()` is false there and every frame is drawn as before, held here by
+      the native tests on a `@kama/gpu` that hides them, 2,189 cases. Chrome's times on a Mac are right. Firefox's
+      WebGPU is wgpu's, so there a pass can take 0 or a wrong time, and its leg on macOS is held to that by name
+      (`--raced-times`, kama-graphics `2d332e1`), so the day Firefox waits the case fails and the flag goes.
     - **Its web code is 4,032 B of the cube's 255,227,** 800 of them `@kama/gpu` 0.1.2's own, so 3,232 for the times. It is
       in every program that draws, as a program turns it on as it runs.
     - **Held by** 58 cases, 3 of them in the window, and 87 mutations, 6 of them run in a browser, each caught, two once a

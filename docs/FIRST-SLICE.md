@@ -9121,29 +9121,53 @@ commit:
   - **The second culling test, measured again** as its entry of 2026-12-28 asked: it never saves more than 2.5 % of the
     GPU's frame, and pays only for meshes of 10,000 triangles and more. Recommended, and the owner's to decide: left out
     on the CPU, and tested in the second rung.
+  - **Published, and pushed** at the owner's word ("push both and get next session ready"). `@kama/gpu` 0.1.2 is
+    kama-gpu's `069f1a9`, one commit past the checkout the times were built on: natively a Mac offers no timestamps, as
+    wgpu reads them there too early (rendering.md's built entry). kama-graphics' five locks name it (`2d332e1`), and
+    Firefox's leg on macOS is held to its race by name, which no Mac has run yet. The whole gate passed again on that
+    commit, its packages the registry's, with the same counts on both compilers and the same one red on kama's newest,
+    the cube's web code. kama-graphics' CI run on it is 53066677550.
+  - **kyoten is not on them yet.** `.siblings` moves both at once, with each game's web-size record, and waits for CI's run on
+    the Mac's `bcf2d8e` (53058935158), which a push would cancel.
+  - **Found at the readying: kama's `const` rework is on its `dev`** and refuses every package as published (Next's item 3).
+    `.scratch/kama-dev2-src` is built at `e8ed6278`, 0.9.1514, and `.scratch/kama-dev-src` stays at `f7915223`.
 - **Next here,** each the owner's first where it is a decision:
-  1. **start here: publish, then push.** `@kama/gpu` 0.1.2 is the owner's to publish from the Mac. Then, here: delete each
-     `kama.local.json` in the kama-graphics tree, `kama pkg install` each of its five manifests, commit the locks, which
-     name no `@kama/gpu` until then, and push at the owner's word. Its CI takes the package from the registry, so a push
-     before that is red. `.siblings` then moves both packages at once, with the engine's and the tool's tests run on it;
-  2. **then the track's second rung, culling in compute,** writing the list the draws read now (rendering.md § Decided,
-     2026-12-29, the track, and 2026-12-30, what a renderer built on `@kama/gpu` 0.1.2 must know). Three questions are
-     the owner's first, the first two read for at source in the track's entry:
+  1. **`.siblings` moves to kama-gpu `069f1a9` and kama-graphics `2d332e1`,** unless a commit past this one has done it: the
+     engine's and the tool's tests on both, fps's web-size record pushed in its own repository first, then kyoten's. Each
+     program that draws gains about 4 KB, the times' code;
+  2. **then the track's second rung, culling in compute,** writing the list the draws read now (rendering.md
+     § Decided, 2026-12-29, the track, and 2026-12-30, what a renderer built on `@kama/gpu` 0.1.2 must know). Three
+     questions are the owner's first, the first two read for at source in the track's entry:
      - what `info()`'s `culled` and `triangles` say once only the GPU knows them;
      - when a scene is culled on the GPU: always where the device can, or past a size. The CPU takes 0.87 ms a view to
        test 100,000, with none in view;
      - and with them, whether the second culling test goes there, as this session's measurement recommends;
-  3. **the members glTF does not define,** named by default, a Warning, once kama's reader can hand back each key it
+  3. **and a fourth, asked with them: the bump to kama's `const` rework,** now or after the rung. kama's `dev` at
+     `e8ed6278` (0.9.1514, 2026-12-31) has KR-532 whole, which `Material.settings` waits on (below), and **it refuses every
+     `@kama` package as published:** `UnsafeConstPtr<T>` is spelled `UnsafePtr<const T>` there and `ConstView<T>`
+     `View<const T>`, which the pin 0.9.1232 cannot read, so the packages, their published versions and the pin move
+     together, on every machine. Measured on copies in `.scratch/bump1514/`, each package's library alone, its tests and the
+     engine not tried:
+     - kama's own `tools/respell-const.sh` respells them, and then `@kama/window`, `@kama/gpu`, `@kama/image` and
+       `@kama/jolt` check as they are;
+     - `@kama/graphics` has 34 errors left, nearly all a `const fn` handing out a handle that writes, which now takes a
+       read-only one beside a `Mut` twin. Ten are in `scene.kama` and two in `renderer.kama`, where the rung works;
+     - `@kama/audio` (`89e0917`) has 14, a handle read through a `const` place and then written or passed on to write;
+     - the cube's web code was already 9,409 B over at 0.9.1420, to be looked into first.
+     Recommended: the bump first, once kama's CI is green there and the owner has said which session moves the packages,
+     since kama's own roadmap counts them in its last step. Its run 53057707351, read while it ran: macOS, Linux and
+     wasm passed, Windows' UCRT64 and iOS were still running, and the editor grammars' job had failed;
+  4. **the members glTF does not define,** named by default, a Warning, once kama's reader can hand back each key it
      skipped (the owner, 2026-12-17; KAMA_GAPS KY-90, kama's KR-595), and nothing until then: kama's `dev` at
-     `f7915223` (0.9.1420) has neither KR-595 nor KR-532's step 2, and the pin stays 0.9.1232. Since 0.9.1377 it writes
-     a generic's body only once something reaches it (KR-767, KY-100), to be measured at the next bump;
-  4. **on the Mac beside the next publish, Safari's run** of kama-image's `imagetests --page`: Safari has no headless
+     `e8ed6278` (0.9.1514) has no KR-595, and the pin stays 0.9.1232. Since 0.9.1377 it writes a generic's body only once
+     something reaches it (KR-767, KY-100), to be measured at the next bump;
+  5. **on the Mac beside the next publish, Safari's run** of kama-image's `imagetests --page`: Safari has no headless
      mode, and Apple's own library decodes a JPEG there, so a sound file's pixels may differ by a little, which is then
      a question for the owner;
-  5. **the other 92, held at `789147f`** and due once kama-graphics' `src/` moves past it,
+  6. **the other 92, held at `789147f`,** whose `src/` is `2d332e1`'s, and due once kama-graphics' `src/` moves past it,
      `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the tree, its tally held to 139 SAME and 53
      DEPARTS or each change answered;
-  6. **kyoten's CI,** the Windows box's, read as the work goes. No push lands while a run it would cancel is in
+  7. **kyoten's CI,** the Windows box's, read as the work goes. No push lands while a run it would cancel is in
      progress; docs alone start none and cancel none. A leg red for want of anisotropy goes to the owner before its case
      is skipped by name with a guard. One red on a threshold alone is fixed by a push, each far row's spread read from
      its annotation.
