@@ -621,6 +621,15 @@
       "js": 22356,
       "code": 454515,
       "why": "67 B less, 124 of the wasm less and 57 of the JS more, on @kama/audio 06dc7a7 and with `app.dopplerFactor` read (docs/design/audio.md § Decided, 2026-12-31). The cube makes no sound and links nothing of the mixer: what is new in it is one more field of the app record, its check and its refusal, and one more number in the engine's own content. Why the whole packs smaller with that in it was not looked for."
+    },
+    {
+      "date": "2026-12-31",
+      "kama": "0.9.1232+g94f35abb",
+      "emcc": "7.0.4",
+      "wasm": 436109,
+      "js": 22464,
+      "code": 458573,
+      "why": "4,058 B more, 3,950 of the wasm and 108 of the JS, on @kama/graphics 2d332e1 and @kama/gpu 0.1.2 (069f1a9): a program can ask what each pass of a frame took the GPU, off until it asks (docs/design/rendering.md § Decided, 2026-12-31). In @kama/graphics' own cube 4,032 B, 800 of them @kama/gpu's query sets, indirect draws and render bundles and 3,232 the times; it is in every program that draws, as a program turns it on as it runs"
     }
   ]
 }
