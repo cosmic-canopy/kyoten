@@ -1518,13 +1518,13 @@ laid out c5:
   asked its ray a step later than its name says. 2 are equivalent: an ignored body or character not passed from the start
   is passed as it is met, for the same answer at one cast more.
 
-**The 114th session** moved four of the seven packages past kama's `const` rules (KYR-107), and the other three but for their gates.
+**The 114th session** moved four of the seven packages past kama's `const` rules (KYR-107), and ported the other three.
 - **Pushed,** each on kama 0.9.1523 (`e6635a99`) and ready to publish: `@kama/window` 0.1.1 (`3ac4fab`), `@kama/image` 0.1.5
   (`27bcd00`) and `@kama/jolt` 0.1.5 (`b47ab17`), each with its whole gate passed on Windows, and `@kama/audio` 0.2.0
   (`c9b89c0`), whose browser legs are CI's.
 - **Ported in the Windows box's checkouts, not pushed:** `@kama/gpu` 0.1.3, whose `compilationInfo()` is a `const fn` again,
   `@kama/imagediff` 0.1.1, and `@kama/graphics` 0.3.0, whose getters hand back read-only handles beside `Mut` twins. They check
-  clean. Their CI installs what they name from the registry, so they are pushed once that is published.
+  clean, and imagediff's whole gate has passed. Their CI installs what they name from the registry, so they are pushed once that is published.
 - **kyoten's own port is on a scratch copy there,** `.scratch/s114/m/kyoten`: the engine, 33 refusals fixed, its tests, Jolt's
   adapter and the tool check clean. Nothing of it has been run.
 - **Questions 69 to 73 are decided,** each its (A): how entities are created and destroyed (components.md § Decided, 2027-01-01).
