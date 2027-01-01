@@ -9204,12 +9204,19 @@ commit:
     move stands. Each stage now waits for a GPU 8 frames behind (`db67e35`): reproduced on the 4090 given heavier
     frames, 64 buffers and that one case red before, 9 and none after, with two mutations caught. lavapipe cannot show
     it, as it makes the program wait. The whole gate passed on it with the counts above, the same one red on kama's
-    0.9.1420. CI's Windows leg has the last word, run 53168881063.
+    0.9.1420. CI is green on it on all three machines, run 53168881063.
   - **kyoten is on both.** `.siblings` names kama-gpu `069f1a9`, kama-graphics `2d332e1` and fps `139474c`, its web-size
     record. Here, natively in debug, on the tree with the Mac's `bcf2d8e` in it: the engine's 2,372 cases and the tool's
     36 fixtures, none failed, and vr checks. The hello cube's web code is 458,573 B, 4,058 more, and fps's 1,373,482,
     3,505 more, the times' code. CI is green on all ten jobs at `f6cd906` (53101282423), the Windows box's weapon and
     targets on top of it, whose push cancelled `d78b5e2`'s own run.
+  - **The owner played the FPS demo on this box** (2027-01-01), on the release page in the pinned Chrome for Testing on
+    the 4090, over RustDesk from a MacBook: they walked about and heard the footsteps, and the textures showed. They
+    could not look round or fire with its trackpad, which RustDesk's pointer may explain and nothing here proved, and no
+    controller is passed into this VM. They will play it again on another machine. The demo cannot open a window here,
+    as `@kama/window` hands out no X11 handle and `@kama/gpu` makes no surface on one (WIN-12, GPU-11), this box's own
+    work (the three machines' split, above). `.scratch/play-fps.sh <seconds>` opens the page again, once `kyoten build …
+    --release --target WASM` has built it.
   - **Found at the readying: kama's `const` rework is on its `dev`** and refuses every package as published (Next's item 1).
     `.scratch/kama-dev2-src` is built at `e8ed6278`, 0.9.1514, and `.scratch/kama-dev-src` stays at `f7915223`.
 - **Next here,** each the owner's first where it is a decision:
@@ -9233,6 +9240,9 @@ commit:
      - when a scene is culled on the GPU: always where the device can, or past a size. The CPU takes 0.87 ms a view to
        test 100,000, with none in view;
      - and with them, whether the second culling test goes there, as this session's measurement recommends;
+     - and one more, of order: whether native drawing on Linux, WIN-12's X11 half and GPU-11's surface on it, comes
+       before the rung. Until it does no game opens a window on this box or a Steam Deck. It is in kama-window and
+       kama-gpu, so it waits for KYR-107 as the rung does;
   3. **the members glTF does not define,** named by default, a Warning, once kama's reader can hand back each key it
      skipped (the owner, 2026-12-17; KAMA_GAPS KY-90, kama's KR-595), and nothing until then: kama's `dev` at
      `e8ed6278` (0.9.1514) has no KR-595, and the pin stays 0.9.1232. Since 0.9.1377 it writes a generic's body only once
@@ -9244,10 +9254,10 @@ commit:
      as KYR-107 will move it, `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the tree, its
      tally held to 139 SAME and 53 DEPARTS or each change answered;
   6. **CI, read before the rest:** kama-graphics' run 53168881063 on `10494c8`, the Windows box's claim on top of
-     `db67e35`, whose Windows leg is the fix's own proof. kyoten's, green at `f6cd906`, is the Windows box's, read as
-     the work goes. No push lands while a run it would cancel is in progress; docs alone start none and cancel none. A
-     leg red for want of anisotropy goes to the owner before its case is skipped by name with a guard. One red on a
-     threshold alone is fixed by a push, each far row's spread read from its annotation.
+     `db67e35`, is green on all three machines, the fix's own proof, Windows, among them. kyoten's, green at `f6cd906`,
+     is the Windows box's, read as the work goes. No push lands while a run it would cancel is in progress; docs alone
+     start none and cancel none. A leg red for want of anisotropy goes to the owner before its case is skipped by name
+     with a guard. One red on a threshold alone is fixed by a push, each far row's spread read from its annotation.
 
   **A kyoten gate run here** checks each package out at `.siblings`' commit first, detached, as CI does. kama-graphics'
   own work stays on its `main`.
