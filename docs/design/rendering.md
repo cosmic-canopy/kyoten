@@ -9103,3 +9103,26 @@ the chat that day.
       case was sharpened. One case had three frames on their way at once, and on a fast GPU had one, since a renderer
       reads what has come as it renders, so it now drives the timer alone; and nothing tried a render with no pass to
       time, then off.
+- **2027-01-01, the owner: what the audit against three.js r188 changes** ("yes to all three", to the three questions as
+  recommended; research/graphics.md § 13 is the audit). Each is `@kama/graphics`' work, and waits for KYR-107.
+  - **Ambient light reflects, as three.js r188's does.** The package was held to r187, under which a metal lit by ambient
+    light alone is black; r188's gives back what it reflects. Both releases were drawn here and agree with their formulas
+    within 0.002 (§ 13's table). What it takes:
+    - `PhysicalLightingModel.indirect`'s specular part: the scene's ambient irradiance over π, times the lobe's single and
+      multiple scattering at the surface's own reflectance, r188's `indirectRadiance` under an `AmbientLight`;
+    - its occlusion, r188's `multiBounceOcclusion` of the diffuse part and of the specular part's own occlusion.
+
+    An even light is the same from every side, so no image is needed, and an environment's joins it with GFX-3. **It moves
+    pictures:** the goldens that hold a lit surface under ambient light, and kyoten's, whose default makeup sets an ambient
+    light of 0.5, so the hello cube's and the FPS demo's are expected to. Each is looked at before it is written again.
+    `MeshBasicMaterial` is the same in both releases. New work is matched to r188 from here on.
+  - **Each thing the audit found in no row gets one in FEATURES.md,** 15 of them, planned. Unseen, they would have stayed
+    missing under rows that say built.
+  - **What every three.js program uses first comes before the culling in compute and before the product viewer,** as a
+    slice of its own. None of it waited on another: it was in no slice.
+  - **Settled with them, for the owner to object to:**
+    - the slice's example is a `gallery`: every shape, moving, one of several materials and one blended;
+    - its order: the ambient light; `visible` and the node helpers; the shapes; several materials a mesh; blending, with
+      GFX-2's transparency; the shader functions and the slots; a geometry changed in place; then what the cube's rows
+      left in no slice, ACES and Reinhard, SMAA and FXAA, and bump maps;
+    - Gaussian splats, WebP and AVIF images, and copies between textures are rows a program asks for, in no slice.

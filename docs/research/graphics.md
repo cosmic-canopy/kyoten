@@ -740,3 +740,85 @@ both passes'.
   native run holds 2,745. The 100,000 of `one` read 2.24 ms over 40 frames in Chrome for Testing and 2.23 in Firefox, and
   0.65 and 0.68 over 240, by when the clock is up, where natively they read 0.61 to 0.63. `dense`, which keeps the GPU
   busy, reads the same everywhere even over 40: 20.23, 20.20 and 20.26.
+
+## 13. An audit against three.js r188
+
+Asked for by the owner on 2027-01-01: `@kama/graphics` (`10494c8`) against three.js's features and API. r188
+(`three@0.188.0`, 2026-12-21) is the newest; the package was built to r187. Read from r188's published package: its
+exports and each class's members by reflection, its addons by folder, and its source against r187's, file by file. The
+package's side is its public declarations and FEATURES.md. The scripts are in `.scratch/audit-r188/` (git-ignored).
+
+**FEATURES.md's 166 rows: 25 built, 15 partial, 126 planned.** It covers three.js's rendering well. What follows is what
+it does not say.
+
+**What r188 changed in what the package matches.** Ambient light, in `MeshStandardMaterial`, two ways:
+- **It reflects.** `AmbientLightNode` now hands the lighting model its light as an even environment too
+  (`indirectRadiance`), so the specular lobe returns it. The package's `indirect` gives no specular, as r187's.
+- **Occlusion darkens a light surface less:** `multiBounceOcclusion` (Jimenez et al. 2016), where r187 multiplies.
+
+One plane facing the camera under `AmbientLight(0xffffff, 1)` alone, the light leaving it times π, drawn by both
+releases in the pinned Chrome for Testing on the 4090. Each release's formulas, worked apart, agree within 0.002, and
+the package's (`physical.kama`) are r187's:
+
+| Surface, its linear colour | r187, and the package | r188 |
+|---|---|---|
+| Metal, 0.8, roughness 0.5 | 0.000 | 0.786 |
+| Half metal, 0.8, roughness 0.5 | 0.385 | 0.796 |
+| Not metal, 0.8, roughness 1 | 0.788 | 0.803 |
+| Not metal, 0.05, roughness 0.5 | 0.048 | 0.085 |
+| Not metal, 0.8, roughness 1, occlusion map at 0.5 | 0.396 | 0.648 |
+
+So a metal lit by ambient light alone is black in the package and bright in r188. Tone mapping, `BoxGeometry`, the
+tangent frame, tangent-space normal maps, the direct light's formulas and what `GLTFLoader` reads are the same in both.
+
+**In three.js's everyday use, and in no row of FEATURES.md:**
+- **A mesh of several materials.** `BufferGeometry` keeps its groups, and a box makes six, but a `Mesh` holds one
+  material and no code of the renderer's reads a group. The "Buffer geometry" row marks the groups built.
+- **Blending and depth state:** `blending`, `depthTest`, `depthWrite`, `depthFunc`, `colorWrite`, `polygonOffset`. SPEC
+  says `MaterialState` will take them; the "Alpha" row names transparency alone.
+- **The rest of `Object3D`:** `parent`, `userData`, `traverse`, `attach`, `clear`, `clone`, `up`, `translateX` and its
+  like, `localToWorld`, `worldToLocal`, `getWorldPosition`. `translateX` was decided on 2026-11-11 and not built. 15 of
+  its 78 members are there by name, and the "Scene graph" row says built.
+- **Changing a geometry in place:** `setXYZ`, `addUpdateRange`, `setDrawRange`, `translate`, `center`, `applyMatrix4`,
+  `mergeGeometries`, `mergeVertices`. A change is a whole new attribute, and the geometry is written again.
+- **Shader functions.** 34 of TSL's 702 exports are there by name. None of `sin`, `cos`, `floor`, `fract`, `step`,
+  `smoothstep`, `clamp` and `length`, nor `time`, a condition or a discard; a program can write a call itself with
+  `Expr.make`. The "Node materials" row says built.
+- **Material slots:** colour, roughness, metalness, normal, emissive and occlusion are there. `positionNode`,
+  `opacityNode` and `outputNode` are not, so a standard material cannot move its vertices. "Slot overrides" lacks them.
+- **The camera's `zoom`, `setViewOffset` and focal length,** and a scene's `overrideMaterial`.
+- **A render target's `setSize`, a texture written in part, and the frame copied into a texture**
+  (`copyFramebufferToTexture`).
+- **Curves** (`CatmullRomCurve3` and the rest), which `TubeGeometry` and a camera's path are made from.
+- **Gaussian splats:** r188 has `GaussianSplat`, its loaders and `KHR_gaussian_splatting`.
+- **glTF's `KHR_meshopt_compression`, `KHR_materials_diffuse_roughness` and `EXT_materials_bump`,** and images in
+  `EXT_texture_webp` and `EXT_texture_avif`, all drawn by r188's loader.
+
+**In a row, and in no slice.** A row's example must be a live slice's or `shipped`, and the cube is shipped, so what is
+left of the cube's rows passes the check with nothing scheduling it:
+- **every shape but the box:** sphere, plane, cylinder, cone, torus, capsule, circle, ring and the polyhedra;
+- ACES and Reinhard tone mapping; SMAA and FXAA.
+
+Bump maps and object-space normal maps, the level's, are named in no slice either. `visible` waits for the editor
+(GFX-6), behind a viewer and a shooter.
+
+**A row that is out of date:** "Images" says planned, while PNG and JPEG are decoded on every leg (SPEC § Textures).
+
+**Planned, and what a three.js user would miss first:** transparency (GFX-2); lighting from an image, the physical
+material, skins, clips, morphs, orbit controls and ray casting (GFX-3); point and spot lights, shadows, post-processing,
+fog, particles, sprites and text (GFX-4); lines and helpers (GFX-6); the orthographic camera and points (GFX-7).
+
+**Left out by decision,** and no gap: WebGL, audio, physics, UI (`CSS2DRenderer`'s labels with it), and loaders of other
+formats, which the content pipeline turns into glTF. **With no decision either way:** MaterialX, the noise and sampling
+helpers, mesh simplifying, the inspector, and the city and tree generators.
+
+**Where the package does more than r188:** no `needsUpdate` and no `dispose`; meshes of one geometry and material drawn
+as one with nothing asked; an `InstancedMesh` culled an instance at a time, where three.js's is culled whole; exposure,
+tone mapping and target a camera's own; worlds far from the origin, in cells; Blender's AgX; a tone-mapped MSAA
+resolve; native builds.
+
+**Defaults that differ on purpose, each recorded in SPEC:** Blender's AgX where three.js maps no tone; 4x MSAA where it
+has none; the field of view in radians; an aspect that follows its target.
+
+**What the owner made of it,** the same day, is in rendering.md § Decided, 2027-01-01: ambient light as r188's, a row for
+each thing missing, and the everyday ones before the culling in compute and the product viewer.

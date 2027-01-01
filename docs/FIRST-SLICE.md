@@ -9232,8 +9232,19 @@ commit:
        `node_builder.kama` and `texture.kama`. `@kama/audio` (`89e0917`) has 14, a handle read through a `const` place
        and then written or passed on to write;
      - the cube's web code was already 9,409 B over its record by kama's own growth at 0.9.1420, not yet looked into;
-  2. **then the track's second rung, culling in compute,** writing the list the draws read now (rendering.md § Decided,
-     2026-12-29, the track, and 2026-12-30, what a renderer built on `@kama/gpu` 0.1.2 must know). **Its three questions
+  2. **then everyday three.js, before the rung** (the owner, 2027-01-01, "yes to all three"; rendering.md § Decided, that
+     day's entry, from the audit against r188, research/graphics.md § 13), all in kama-graphics:
+     - **first its rows:** `python3 .scratch/audit-r188/apply-rows.py ../kama-graphics` puts the 15 into FEATURES.md and
+       the slice into ROADMAP.md, at the next free GFX id, and writes nothing where an anchor has moved. On a copy of
+       `10494c8` both of the package's checks passed. It is the claim, pushed first with the owner's word. "Images"
+       there says planned and is built: it takes cases under its name, `images: …`, and its budget;
+     - **then ambient light as r188 has it,** red first on a metal under it alone, which is black now. r188's own numbers
+       are § 13's table, and `.scratch/audit-r188/page-188.html`, `ask.mjs` and `ambient.py` give more of them;
+     - **then the slice's parts in order,** with two questions for the owner as their part comes up: what `traverse` and
+       `clone` are where a method cannot hand back the `Shared` that holds its object (KY-58, kama's KR-395), and what
+       `userData` holds, with no untyped value;
+  3. **then the track's second rung, culling in compute,** writing the list the draws read now (rendering.md § Decided,
+     2026-12-29, the track, and 2026-12-30, what a renderer built on `@kama/gpu` 0.1.2 must know). **Its questions
      are the owner's, and may be asked and recorded while this box waits,** the first two read for at source in the
      track's entry:
      - what `info()`'s `culled` and `triangles` say once only the GPU knows them;
@@ -9243,17 +9254,17 @@ commit:
      - and one more, of order: whether native drawing on Linux, WIN-12's X11 half and GPU-11's surface on it, comes
        before the rung. Until it does no game opens a window on this box or a Steam Deck. It is in kama-window and
        kama-gpu, so it waits for KYR-107 as the rung does;
-  3. **the members glTF does not define,** named by default, a Warning, once kama's reader can hand back each key it
+  4. **the members glTF does not define,** named by default, a Warning, once kama's reader can hand back each key it
      skipped (the owner, 2026-12-17; KAMA_GAPS KY-90, kama's KR-595), and nothing until then: kama's `dev` at
      `e8ed6278` (0.9.1514) has no KR-595, and the pin stays 0.9.1232. Since 0.9.1377 it writes a generic's body only once
      something reaches it (KR-767, KY-100), to be measured at the next bump;
-  4. **on the Mac beside the next publish, Safari's run** of kama-image's `imagetests --page`: Safari has no headless
+  5. **on the Mac beside the next publish, Safari's run** of kama-image's `imagetests --page`: Safari has no headless
      mode, and Apple's own library decodes a JPEG there, so a sound file's pixels may differ by a little, which is then
      a question for the owner;
-  5. **the other 92, held at `789147f`,** whose `src/` is `2d332e1`'s, and due once kama-graphics' `src/` moves past it,
+  6. **the other 92, held at `789147f`,** whose `src/` is `2d332e1`'s, and due once kama-graphics' `src/` moves past it,
      as KYR-107 will move it, `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the tree, its
      tally held to 139 SAME and 53 DEPARTS or each change answered;
-  6. **CI, read before the rest:** kama-graphics' run 53168881063 on `10494c8`, the Windows box's claim on top of
+  7. **CI, read before the rest:** kama-graphics' run 53168881063 on `10494c8`, the Windows box's claim on top of
      `db67e35`, is green on all three machines, the fix's own proof, Windows, among them. kyoten's, green at `f6cd906`,
      is the Windows box's, read as the work goes. No push lands while a run it would cancel is in progress; docs alone
      start none and cancel none. A leg red for want of anisotropy goes to the owner before its case is skipped by name
