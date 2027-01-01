@@ -3299,6 +3299,43 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
 
+**The Mac's session of 2026-12-31** (`@kama/gpu` 0.1.2 published, then `@kama/audio`'s AUD-30, its step 7f, Doppler, and
+kyoten takes it; the owner's plan approved, and three questions answered). **A sound's pitch drops as it passes.**
+- **For the Linux box: `@kama/gpu` 0.1.2 is in the registry** (kama-registry `074c701`, the tag `v0.1.2` at kama-gpu `069f1a9`),
+  its CI run 53014649241 green on all three systems. So its item 1 may push: `kama-graphics` takes 0.1.2 by its range,
+  and `.siblings`' kama-gpu line is that box's to move with it. **One thing changed from `0f9aa1c`:** a Mac's native device
+  does not offer timestamps, since wgpu reads one there before the GPU has written it (wgpu's #11237; its GPU-22), so what times
+  a pass asks for the feature, and goes without where it is not offered (the owner: "Timing off on Mac, publish
+  (Recommended)").
+- **What was wrong.** A car passing at 30 m/s sounded the same coming and going, where air drops its pitch three semitones.
+- **The owner's answer** ([design/audio.md](design/audio.md) § Decided, 2026-12-31): off in the package until a sound asks, on in
+  kyoten at real air's strength, a game changing it for all its sounds or for one ("Package off, kyoten on (Recommended)").
+- **Built in the package** (kama-audio `06dc7a7` and `7f059c3`, its decision 137), test-first, 82 mutations, all caught:
+  - each frame aims a sound's pitch at where it and the listener will be over the next two, so it moves along the bend rather
+    than in a step a frame;
+  - **beyond the plan, `landing()`,** which says when a change sent now will be taken. A sound device takes its changes in
+    bursts, and that unevenness cost most of what the aim had won. A program with a sound device of its own adds a function;
+  - its listening bench flies a source past, at a speed and a distance set.
+- **A fault of its own on the way,** which the package's gate found and its tests had not: asking when a change lands moved
+  every sound's position on before the frame's time moved. It is a case of its own now, by both routes.
+- **kyoten takes it** (`design/audio.md` § Decided, 2026-12-31): `app.dopplerFactor`, 1 in the engine's own content, a sound's own
+  record over it, and a game's 0 for none. Both velocities were set every frame already, so no other line of the engine
+  changed. The engine's 2,372 cases and the tool's 1,133, natively in debug, fps and the hello cube among them, none failed; and
+  `sounding` on its page, in both pinned browsers, debug and release. It is heard in a game there: a hum going away at 60 m/s
+  lasts 17 % longer. 14 mutations, all caught, one of them only once a case had a game turn the bend off, over the engine's 1.
+- **The web sizes:** the hello cube is 67 B less and fps 1,817 B more (`b3529d7`), and it sounds as it did, placing none of
+  its sounds.
+- **The owner's ear:** nobody has heard the bend yet, on the bench or in a game. The bench plays a car going by and a run past a hum, each
+  with the bend and without, and what is heard may change kyoten's 1.
+- **CI:** kama-audio's run on `06dc7a7` (53033466447) passed on Windows, and failed on Linux by two instruction counts alone,
+  recorded since, and on the Mac by two faults of the tests, mended in `7f059c3`: a page case took a 44,100 Hz context for
+  one of 48,000, and nine debug browser runs were ended at 300 s with their program still compiling, which a web build does
+  afresh, one C file at a time (KY-102). Its run on `7f059c3` is 53058859118, and kyoten's on this session's commit 53058935158.
+- **The next session starts here:**
+  - *First,* read kama-audio's newest run and kyoten's: this session's own were not read to their end.
+  - *Then the package again,* `../kama-audio/AGENTS.audio.md` § Where things stand, its **Next**: step 7's head-relative sounds and
+    several listeners, which open with a question for the owner, and sfx's uses.
+
 **The Mac's session of 2026-12-30 into 31** (the owner's ear on `@kama/audio`'s listening bench, two defaults changed by it,
 and kyoten takes them). **A sound at a side is never in one ear alone, and one near is as plainly on its side.**
 - **How it was heard.** The owner asked for the tests to be driven for them ("most of that goes over my head... can you
