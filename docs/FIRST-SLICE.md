@@ -1502,14 +1502,17 @@ laid out c5:
 - **Settled as it was built, for the owner to object to** (input.md § Decided, 2026-12-31): the click that takes the
   cursor's lock does nothing else, in every game, as Unreal's `CapturePermanently` has it and Unity does not.
 - **Every hit along a ray** is a row of its own, KYR-106.
-- **Web code:** the hello cube 454,941 B, 426 more, and fps 1,407,613, 37,636 more, of which the ray is under a tenth by function:
+- **Web code:** the hello cube 458,659 B, 86 more, and fps 1,411,272, 37,790 more, of which the ray is under a tenth by function:
   most are the tables of three more prefabs, bodies that move, which fps had none of, and the readers of their components.
 - **Checked here before the push,** natively in debug: the engine's 2,388 cases, Jolt's adapter's 91,
   `kyoten check` on the engine, and the tool's 35 native fixtures, 1,181 cases, fps's 104 of those
   debug and release. fps's page in both pinned browsers, debug and release, 42 cases; `@kama/jolt`'s 344. None failed.
 - **Then rebased on the Mac's Doppler** (`8f11fa6`) and, on the two together, natively in debug: the engine's 2,398 cases,
   the adapter's 91, and the fixtures both sides touch, `processors`' 86, `sounding`'s 55, the hello cube's 17, and fps's 104
-  debug and release. None failed. The sizes above are of the two together. The other fixtures, and every page, are CI's there.
+  debug and release. None failed.
+- **Then on the Linux box's packages** (`d78b5e2`: `@kama/gpu` `069f1a9`, `@kama/graphics` `2d332e1`), all three together,
+  natively in debug: the engine's 2,398 cases, the adapter's 91, the hello cube's 17, and fps's 104 debug and release. None
+  failed. The sizes above are measured there. The other fixtures, and every page, are CI's there.
 - **Its mutations,** on a worktree, before the rebase: 34 of the engine's, the binder's and the adapter's and 15 of the tool's. 40
   were caught at once and 7 once a case held what they changed, one of them a case that
   asked its ray a step later than its name says. 2 are equivalent: an ignored body or character not passed from the start
@@ -1517,9 +1520,22 @@ laid out c5:
 
 **Next:**
 - **CI on this session's push,** read first. macOS's part 1 takes about three hours.
-- **Then creating and destroying entities** (KYR-105; components.md § Decided, 2026-12-31): `ref Create<P>` and `ref
-  Destroy`, decided on 2026-11-07 (components question 8) and refused by the tool as not built yet. Its own questions are
-  asked in full first. Bullet marks and sparks for fps's gun are its first use. Then slice B (KYR-12).
+- **Start here: creating and destroying entities** (KYR-105; components.md § Decided, 2026-12-31): `ref Create<P>` and `ref
+  Destroy`, refused by the tool as not built yet. Bullet marks and sparks for fps's gun are its first use. Then slice B (KYR-12).
+  - **Decided, in components.md, so not asked again:** both apply at the end of their phase, sorted by chunk; a removal moves
+    the chunk's last row into the gap (question 4); every table has a ceiling, a full one refuses by default, and evicting the
+    oldest is an opt-in of its budget (question 6); a queue creates its prefab's family, started from `const ref Prefabs`
+    (question 8); a parent destroyed destroys its children; a tree's handles are reserved before its rows are made; and the
+    budget's `max` counts on top of what records place.
+  - **Left open there, to be read for in the peers and asked in full first,** numbered from 69: whether `add` answers the new
+    entity's handle at once, and how a processor sees a refusal; how a budget's `max` is written, and what a prefab with none
+    may create; whether the engine ends an entity after a time, or a game's own processor does; how one is created as the
+    child of an entity already there, a mark on a crate that moves; and the order of creates, destroys and sent values at a
+    phase's end, one sent to an entity destroyed in that phase among them.
+  - **What is there:** `Lookup.reserve()`, `place` and `retire` (`engine/src/world/lookup.kama`), and the loader's
+    `create_<family>` and tree functions in the generated world. With `Destroy` refused, no game has yet had an entity
+    leave while it runs, so a body, a sound on an entity and a drawn row each need cases for one that does. One mutation
+    waits on a row that enters later, entering-ignored (components.md's built entry on a relative child).
 - **`@kama/jolt` 0.1.5 is to publish** from the Mac, at the owner's word; until then physics_jolt's two locks and fps's
   name no `@kama/jolt`, and the override stands in for it.
 - **Step 15's half in the packages** is the Linux box's (§ The Linux box, its Next): a geometry's bounds, frustum culling on
