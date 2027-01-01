@@ -419,3 +419,12 @@ stay outside the spike, with their roadmap rows.
     no browser between.
   - **Later rows, as they were:** Android's window for the Quest (WIN-13, and GPU-11's third part), which waits for kama's
     Android app (KY-2), and consoles.
+- **2027-01-01, the owner: on Linux, gamepads before the surface.** Asked in the session that took the X11 handle, as the
+  surface waits for kama-gpu's GPU-23 and pads wait for nothing. A game on Linux draws in a window only once the surface
+  is built, so this changes what is done while it waits, and no part of what is done by the end.
+  - **The package carries udev's header** (the owner: "If option 1 is the production answer"). It is: SDL, the library
+    `@kama/window` reads pads with, leaves out its own drivers for a DualSense, a DualShock 4 and a Switch Pro pad when
+    `<libudev.h>` is missing, and says nothing. Godot carries the header in its own tree for the same SDL. The owner
+    pointed at FFD and the-mallow-man, which never met the question: both read pads through GLFW, with no udev and no
+    rumble, as `@kama/window` chose not to (its WIN-4). The other answer, asking each machine that builds a game for
+    `libudev-dev`, would make those pads depend on a package somebody forgot. kama-window's AGENTS.window.md item 14.

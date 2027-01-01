@@ -9222,6 +9222,22 @@ commit:
     --release --target WASM` has built it.
   - **Found at the readying: kama's `const` rework is on its `dev`** and refuses every package as published (Next's item 1).
     `.scratch/kama-dev2-src` is built at `e8ed6278`, 0.9.1514, and `.scratch/kama-dev-src` stays at `f7915223`.
+- **WIN-12's Linux half, the X11 handle and the pads** (2027-01-01, in `../kama-window-linux`, a worktree of kama-window,
+  so `../kama-window` stays where kyoten builds on it; kama 0.9.1523, `.scratch/kama-dev3-src`). Three commits, `d8f892f`,
+  `af795c0` and `3537978`:
+  - **The handle:** `nativeHandle()` answers Xlib's display and window. wgpu-native drew on it under Xvfb, on lavapipe and
+    on the 4090, every pixel read back right, so GPU-11's Linux half has what it needs.
+  - **A window opened unfocused took the focus under GNOME,** which the rule that a test never takes it rests on.
+    Reproduced in a GNOME Shell of its own on a virtual display, then fixed: the window asks for none before it is shown.
+  - **Pads through the SDL 3.4.18 that Windows has,** the owner having put them before the surface (target-platforms.md
+    § Decided, the same day). Read from a pad the kernel made, an Xbox 360's: its arrival, controls, rumble and removal, and
+    again with no udev library. **No real controller yet,** and none read through hidraw, as a DualSense is.
+  - **Counts:** 340 cases under Xvfb, where 264 ran, 239 with no display and 221 under node, debug and release, in the
+    package's whole gate but its browser legs, which are CI's on macOS; and the 340 in debug on kama's `dev` at
+    `87e4c74a` (0.9.1524). Windows' compiled SDL sources are the ones it had. Windows and macOS are CI's to prove: here
+    the changed C only compiles for each.
+  - **To run again here:** `.scratch/win12/t.sh [release]` builds and runs the tests, `.scratch/win12/focus/nested.sh
+    <program>` runs one under GNOME on a virtual display, and `.scratch/win12/pad/padmake` makes the kernel's pad.
 - **Next here,** each the owner's first where it is a decision:
   1. **Wait for the Windows box's KYR-107,** kama's `const` rules in every package, kyoten and both examples at once
      (the owner, 2027-01-01; § Where it stands' Next). **Until it is pushed this box starts nothing in kama-graphics,
@@ -9238,15 +9254,14 @@ commit:
   2. **then native windows on Linux, before the rung** (the owner, 2027-01-01: "I suppose we do linux here and mac does
      mac?"; target-platforms.md § Decided, that day's entry): WIN-12's Linux half and GPU-11's, each claimed by its half,
      with the owner's word for each push:
-     - **the X11 handle may start before KYR-107 ends,** since kama-window's `const` work is pushed (`3ac4fab`, its CI
-       green) and the hold never named it. It needs a kama at 0.9.1523 or later built in `.scratch/`, as the package asks
-       for that and the pin here is 0.9.1232. `winseam_native_kind` and `winseam_native_display` answer 0 and NULL off
-       Windows, and GLFW has `glfwGetX11Window` and `glfwGetX11Display`. `0.1.1` is published from the Mac at `3ac4fab`,
-       so this goes in the version after it;
+     - **the X11 handle and the pads are built** (above), in the version after `0.1.1`, which is published from the Mac at
+       `3ac4fab`. Read their CI on Windows and macOS first;
      - **then the surface,** once kama-gpu's GPU-23 is pushed: `gpuseam_create_surface` takes kinds 1 and 5 alone, and
-       wgpu-native has an Xlib source. This desktop is X11 on the 4090, and CI's is Xvfb on lavapipe;
-     - **then pads through SDL3, then GLFW's Wayland backend,** whose headers `wayland-scanner` makes and is not installed
-       here. A controller is passed into this VM from virt-manager, by the owner. A run that takes the focus says so first;
+       wgpu-native has an Xlib source, which `.scratch/win12/surface/` draws through. This desktop is X11 on the 4090, and
+       CI's is Xvfb on lavapipe;
+     - **then a real controller,** passed into this VM from virt-manager by the owner, a DualSense if there is one; and
+       GLFW's Wayland backend, whose headers `wayland-scanner` makes and is not installed here. A run that takes the focus
+       says so first;
   3. **then everyday three.js, before the rung** (the owner, 2027-01-01, "yes to all three"; rendering.md § Decided, that
      day's entry, from the audit against r188, research/graphics.md § 13), all in kama-graphics:
      - **first its rows:** `python3 .scratch/audit-r188/apply-rows.py ../kama-graphics` puts the 15 into FEATURES.md and
