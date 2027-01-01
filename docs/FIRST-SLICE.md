@@ -3333,9 +3333,10 @@ kyoten takes it; the owner's plan approved, and three questions answered). **A s
   afresh, one C file at a time (KY-102). Its run on `7f059c3` (53058859118) and kyoten's
   on `bcf2d8e` (53058935158) are green on every job.
 - **The next session starts here:**
-  - *First,* the owner's ear on the bend, as above, when they have a headset on.
-  - *Then the package again,* `../kama-audio/AGENTS.audio.md` § Where things stand, its **Next**: step 7's head-relative sounds and
+  - *The package again,* `../kama-audio/AGENTS.audio.md` § Where things stand, its **Next**: step 7's head-relative sounds and
     several listeners, which open with a question for the owner, and sfx's uses.
+  - *The owner's ear on the bend, when they ask for it,* and no work waits on it ("I will do the listening session later"): that
+    **Next** has the three tests, how each is played, and what to ask.
 
 **The Mac's session of 2026-12-30 into 31** (the owner's ear on `@kama/audio`'s listening bench, two defaults changed by it,
 and kyoten takes them). **A sound at a side is never in one ear alone, and one near is as plainly on its side.**
