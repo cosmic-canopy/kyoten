@@ -401,3 +401,21 @@ stay outside the spike, with their roadmap rows.
     by name with status 2, naming the two switches, where it would otherwise pass silently to the game and open a
     window. kama's own `kama run --headless` (KR-377), which runs a browser with no visible window, is kama's flag and
     unchanged.
+- **2027-01-01, the owner: a game opens a native window on every desktop, before the culling in compute.** "yes we should
+  get native windows working on all platforms... I suppose we do linux here and mac does mac?" Only Windows opens one
+  today. Off it `@kama/window` opens a window and hands out no handle, so `@kama/gpu` makes no surface, and a game on
+  Linux or a Mac runs in a browser or draws with no window.
+  - **Each machine takes its own platform,** since a surface is proved only where it is shown: the Linux box Linux, the Mac
+    macOS. WIN-12 (kama-window) and GPU-11 (kama-gpu) are one row each, so each machine's claim names its half.
+  - **Each half is three parts:** the window's handle (WIN-12), the surface on it (GPU-11), and gamepads, which SDL3 reads
+    on Windows alone. `@kama/window`'s SPEC leaves pads on Linux and macOS to WIN-12, and the row's detail does not name
+    them, so the claim adds them.
+  - **On Linux, X11 first and Wayland after it,** as the owner had it on 2026-12-11: a Wayland desktop shows an X11 window
+    through XWayland. The Steam Deck is then run on a Deck.
+  - **Done, on each:** the hello cube and the FPS demo in a window, played with a mouse, a keyboard and a pad, and the
+    gate's cases that hold "no surface here" turned to hold one.
+  - **Settled with it, for the owner to object to:** it comes before everyday three.js too (rendering.md § Decided, the
+    same day), since kama-window is free now and kama-graphics is not, and with it the owner plays on each machine with
+    no browser between.
+  - **Later rows, as they were:** Android's window for the Quest (WIN-13, and GPU-11's third part), which waits for kama's
+    Android app (KY-2), and consoles.

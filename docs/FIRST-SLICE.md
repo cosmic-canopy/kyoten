@@ -1551,6 +1551,9 @@ laid out c5:
      published versions, pushed, published. Then graphics, the same way.
   5. **kyoten:** the tool's fixtures, the hello cube, fps and vr checked and run on the scratch copy, then the port and the bump in one
      push, the examples first, its web sizes measured last.
+- **For the Mac, once it has published:** native windows on macOS, which the owner gave it on 2027-01-01 ("mac does mac";
+  target-platforms.md § Decided, that day's entry): WIN-12's Cocoa handle, GPU-11's `CAMetalLayer` surface on it, and pads
+  through SDL3. Claim each row by its half; the Linux box takes Linux's. GPU-11 waits for kama-gpu's GPU-23.
 - **CI on the 113th session's push** (`f6cd906`) is green on every leg (run 53101282423).
 - **Then creating and destroying entities,** which the probe may start while the release is awaited (KYR-105; components.md § Decided, 2027-01-01): `ref Create<P>` and `ref
   Destroy`, refused by the tool as not built yet. Bullet marks and sparks for fps's gun are its first use. Then slice B (KYR-12).
@@ -9232,7 +9235,19 @@ commit:
        `node_builder.kama` and `texture.kama`. `@kama/audio` (`89e0917`) has 14, a handle read through a `const` place
        and then written or passed on to write;
      - the cube's web code was already 9,409 B over its record by kama's own growth at 0.9.1420, not yet looked into;
-  2. **then everyday three.js, before the rung** (the owner, 2027-01-01, "yes to all three"; rendering.md § Decided, that
+  2. **then native windows on Linux, before the rung** (the owner, 2027-01-01: "I suppose we do linux here and mac does
+     mac?"; target-platforms.md § Decided, that day's entry): WIN-12's Linux half and GPU-11's, each claimed by its half,
+     with the owner's word for each push:
+     - **the X11 handle may start before KYR-107 ends,** since kama-window's `const` work is pushed (`3ac4fab`, its CI
+       green) and the hold never named it. It needs a kama at 0.9.1523 or later built in `.scratch/`, as the package asks
+       for that and the pin here is 0.9.1232. `winseam_native_kind` and `winseam_native_display` answer 0 and NULL off
+       Windows, and GLFW has `glfwGetX11Window` and `glfwGetX11Display`. `0.1.1` is published from the Mac at `3ac4fab`,
+       so this goes in the version after it;
+     - **then the surface,** once kama-gpu's GPU-23 is pushed: `gpuseam_create_surface` takes kinds 1 and 5 alone, and
+       wgpu-native has an Xlib source. This desktop is X11 on the 4090, and CI's is Xvfb on lavapipe;
+     - **then pads through SDL3, then GLFW's Wayland backend,** whose headers `wayland-scanner` makes and is not installed
+       here. A controller is passed into this VM from virt-manager, by the owner. A run that takes the focus says so first;
+  3. **then everyday three.js, before the rung** (the owner, 2027-01-01, "yes to all three"; rendering.md § Decided, that
      day's entry, from the audit against r188, research/graphics.md § 13), all in kama-graphics:
      - **first its rows:** `python3 .scratch/audit-r188/apply-rows.py ../kama-graphics` puts the 15 into FEATURES.md and
        the slice into ROADMAP.md, at the next free GFX id, and writes nothing where an anchor has moved. On a copy of
@@ -9243,7 +9258,7 @@ commit:
      - **then the slice's parts in order,** with two questions for the owner as their part comes up: what `traverse` and
        `clone` are where a method cannot hand back the `Shared` that holds its object (KY-58, kama's KR-395), and what
        `userData` holds, with no untyped value;
-  3. **then the track's second rung, culling in compute,** writing the list the draws read now (rendering.md § Decided,
+  4. **then the track's second rung, culling in compute,** writing the list the draws read now (rendering.md § Decided,
      2026-12-29, the track, and 2026-12-30, what a renderer built on `@kama/gpu` 0.1.2 must know). **Its questions
      are the owner's, and may be asked and recorded while this box waits,** the first two read for at source in the
      track's entry:
@@ -9251,20 +9266,17 @@ commit:
      - when a scene is culled on the GPU: always where the device can, or past a size. The CPU takes 0.87 ms a view to
        test 100,000, with none in view;
      - and with them, whether the second culling test goes there, as this session's measurement recommends;
-     - and one more, of order: whether native drawing on Linux, WIN-12's X11 half and GPU-11's surface on it, comes
-       before the rung. Until it does no game opens a window on this box or a Steam Deck. It is in kama-window and
-       kama-gpu, so it waits for KYR-107 as the rung does;
-  4. **the members glTF does not define,** named by default, a Warning, once kama's reader can hand back each key it
+  5. **the members glTF does not define,** named by default, a Warning, once kama's reader can hand back each key it
      skipped (the owner, 2026-12-17; KAMA_GAPS KY-90, kama's KR-595), and nothing until then: kama's `dev` at
      `e8ed6278` (0.9.1514) has no KR-595, and the pin stays 0.9.1232. Since 0.9.1377 it writes a generic's body only once
      something reaches it (KR-767, KY-100), to be measured at the next bump;
-  5. **on the Mac beside the next publish, Safari's run** of kama-image's `imagetests --page`: Safari has no headless
+  6. **on the Mac beside the next publish, Safari's run** of kama-image's `imagetests --page`: Safari has no headless
      mode, and Apple's own library decodes a JPEG there, so a sound file's pixels may differ by a little, which is then
      a question for the owner;
-  6. **the other 92, held at `789147f`,** whose `src/` is `2d332e1`'s, and due once kama-graphics' `src/` moves past it,
+  7. **the other 92, held at `789147f`,** whose `src/` is `2d332e1`'s, and due once kama-graphics' `src/` moves past it,
      as KYR-107 will move it, `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the tree, its
      tally held to 139 SAME and 53 DEPARTS or each change answered;
-  7. **CI, read before the rest:** kama-graphics' run 53168881063 on `10494c8`, the Windows box's claim on top of
+  8. **CI, read before the rest:** kama-graphics' run 53168881063 on `10494c8`, the Windows box's claim on top of
      `db67e35`, is green on all three machines, the fix's own proof, Windows, among them. kyoten's, green at `f6cd906`,
      is the Windows box's, read as the work goes. No push lands while a run it would cancel is in progress; docs alone
      start none and cancel none. A leg red for want of anisotropy goes to the owner before its case is skipped by name
