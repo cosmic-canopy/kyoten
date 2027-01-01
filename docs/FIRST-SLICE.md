@@ -1502,13 +1502,16 @@ laid out c5:
 - **Settled as it was built, for the owner to object to** (input.md § Decided, 2026-12-31): the click that takes the
   cursor's lock does nothing else, in every game, as Unreal's `CapturePermanently` has it and Unity does not.
 - **Every hit along a ray** is a row of its own, KYR-106.
-- **Web code:** the hello cube 454,691 B, 109 more, and fps 1,405,589, 37,429 more, of which the ray is under a tenth by function:
+- **Web code:** the hello cube 454,941 B, 426 more, and fps 1,407,613, 37,636 more, of which the ray is under a tenth by function:
   most are the tables of three more prefabs, bodies that move, which fps had none of, and the readers of their components.
 - **Checked here before the push,** natively in debug: the engine's 2,388 cases, Jolt's adapter's 91,
   `kyoten check` on the engine, and the tool's 35 native fixtures, 1,181 cases, fps's 104 of those
   debug and release. fps's page in both pinned browsers, debug and release, 42 cases; `@kama/jolt`'s 344. None failed.
-- **Its mutations,** on a worktree of `8cfea10`: 34 of the engine's, the binder's and the adapter's and 15 of the tool's. 40 were
-  caught at once and 7 once a case held what they changed (`5dc67d5` and the commit after it), one of them a case that
+- **Then rebased on the Mac's Doppler** (`8f11fa6`) and, on the two together, natively in debug: the engine's 2,398 cases,
+  the adapter's 91, and the fixtures both sides touch, `processors`' 86, `sounding`'s 55, the hello cube's 17, and fps's 104
+  debug and release. None failed. The sizes above are of the two together. The other fixtures, and every page, are CI's there.
+- **Its mutations,** on a worktree, before the rebase: 34 of the engine's, the binder's and the adapter's and 15 of the tool's. 40
+  were caught at once and 7 once a case held what they changed, one of them a case that
   asked its ray a step later than its name says. 2 are equivalent: an ignored body or character not passed from the start
   is passed as it is met, for the same answer at one cast more.
 
