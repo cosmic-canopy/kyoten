@@ -1519,7 +1519,13 @@ laid out c5:
   is passed as it is met, for the same answer at one cast more.
 
 **Next:**
-- **CI on this session's push,** read first. macOS's part 1 takes about three hours.
+- **Under way on the Windows box: kama's `const` rules** (KYR-107; the owner, 2027-01-01: "This session, all seven").
+  Every `@kama` package, kyoten and both examples move past kama's KR-532 at once, each package under a row it claims.
+  **Until it is pushed, the Linux box starts no work in kama-graphics, kama-gpu or kama-image, its culling in compute
+  among it, and the Mac none in kama-audio.** The owner cuts a kama release once its CI is green; the Mac then publishes
+  window, image, jolt and audio, then gpu and imagediff, then graphics; and kyoten's pin moves last. This is the answer
+  to the Linux box's Next, item 2.
+- **CI on the 113th session's push** (`f6cd906`) is green on every leg (run 53101282423).
 - **Start here: creating and destroying entities** (KYR-105; components.md § Decided, 2026-12-31): `ref Create<P>` and `ref
   Destroy`, refused by the tool as not built yet. Bullet marks and sparks for fps's gun are its first use. Then slice B (KYR-12).
   - **Decided, in components.md, so not asked again:** both apply at the end of their phase, sorted by chunk; a removal moves
