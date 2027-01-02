@@ -1563,9 +1563,9 @@ laid out c5:
      since their `main` can be green only once the packages they name are published. To build one of those three, clone the
      packages it names beside it, and put a `kama.local.json` beside each of its manifests that names an `@kama` package,
      overriding it with its checkout. It takes kama at 0.9.1523 or later. A fix is a commit on that branch.
-  1. **A kama release, which is the owner's to ask for:** CI on `87e4c74a` was red on macOS alone (run 53197381493), and `8a1c5f7e` is
-     running (53223082510). KY-111 and a second panic of its kind are fixed in kama's 0.9.1533 and 0.9.1534, not pushed yet: the
-     release should hold both. Past `e6635a99`, the compiler is built again at the tag, and each check is run again.
+  1. **A kama release, which is the owner's to ask for:** CI on `8a1c5f7e` is green on every leg, macOS's among them (run 53223082510).
+     KY-111 and a second panic of its kind are fixed in kama's 0.9.1533 and 0.9.1534, not pushed yet: the release should hold
+     both. Past `e6635a99`, the compiler is built again at the tag, and each check is run again.
   2. **CI on kama-audio's `4252515`** is green on every leg (run 53219636993). The Mac took the red run on `c9b89c0` and found what kama
      costs the package (§ The Mac's session of 2027-01-01). The same cause is most of what `@kama/graphics`' cube grew, measured
      and written in its record (its GFX-29).
@@ -1576,7 +1576,7 @@ laid out c5:
      imagediff: their `kama.local.json` files removed (on the Windows box, `.scratch/s114/local-real.py <repo> off`), their locks
      made on the published versions, `const-rules` merged into `main` and pushed, published. Then graphics, the same way.
   5. **kyoten: the port is on its own branch `const-rules`,** on kama 0.9.1523, its `.siblings` naming the packages' commits of item 0
-     and `@kama/image` among them, so CI runs the whole gate on it as on `main` (run 53235324306 on `3a43583`). Natively in debug on
+     and `@kama/image` among them, so CI runs the whole gate on it as on `main` (CI takes each package from GitHub, so nothing waits on a publish). Natively in debug on
      the Windows box the engine's 2,398 cases, Jolt's adapter's 91 and the hello cube's passed. Each game's web code is over its
      record, from kama: the records are written from that run, fps's in its own repository. Once the release is out, the branch
      moves to its tag, `.siblings` to each package's `main`, `@kama/image` leaves it, and the branch is merged into `main`.
