@@ -1588,22 +1588,19 @@ laid out c5:
      (2027-01-02: "I can do it all from the registry project"). CI is green on Linux, Windows and macOS on `0710112`, which
      differs from it in its changelog's date and two lines of docs alone; sfx's web code, 148 and 171 B over its records on
      0.10.0, is recorded with the reason. Nothing of kyoten's names 0.2.0 but by its override until the registry serves it.
-     **Then the surfaces on Linux and macOS** (§ The Linux box, and the Mac's second session of 2027-01-01). **kama-gpu's are
-     on its `main`,** rebased there on 2027-01-02 (`9a4b474`) with a fix for kama's next release, as 0.1.4: **ready to
-     publish at `e5a4c67`,** its CI green on Linux, Windows and macOS.
-     **kama-graphics' are rebased onto its `main` on the Linux box and wait for that publish alone,** since their locks name
-     the published 0.1.4 and CI installs from the registry: five commits, `60ce63b` on the local branch `gfx-main-next` of
-     `../kama-graphics-linux`. Then: the six locks made again with no override, one commit, and the push to `main`. They
-     change no code of the library, so they need no release.
-     **Then the ambient light and the node helpers,** kama-graphics' branch `gfx-30`, rebased the same way into three commits
-     on top of those, the local branch `gfx-30-next`, its tree `gfx-30`'s with gpu 0.1.4. **It publishes as 0.4.0,** since
-     `add` is no longer called on a `ref Group` and `NodePart.add` is gone. It is the one branch kept, since `main`'s CI
-     would be red until the pictures below are redrawn.
-     **`@kama/gpu` 0.1.4 is published before kama's next release after 0.10.0:** 0.1.3 does not build on 0.10.20 or later, and
-     its `>=0.9.1523` lets such a kama take it. **It is the only package that needs a fix for that release,** as kama stood at
-     0.10.26 on 2027-01-02: each of the other six, as published (audio as it is ready), checks, builds its tests natively and for
-     the web, and passes them natively there, `@kama/graphics` 0.3.0 on gpu 0.1.4. One case of graphics' turns red on it, which
-     holds that a window off Win32 has no surface, and its own surface commits turn that case.
+     **Then the surfaces on Linux and macOS** (§ The Linux box, and the Mac's second session of 2027-01-01). **`@kama/gpu`
+     0.1.4 is published** (2027-01-02, `e5a4c67`, tagged), rebased onto its `main` with a fix for kama's next release, its CI
+     green on Linux, Windows and macOS. **kama-graphics' are on its `main`** (`db2412d`), each lock naming that 0.1.4; its
+     CI, run 53334550320, is read next. They change no code of the library, so they need no release.
+     **No package needs more for kama's next release,** as kama stood at 0.10.26 on 2027-01-02. `@kama/gpu` 0.1.3 does not
+     build on 0.10.20 or later, and a project whose lock names it takes 0.1.4 with `kama pkg update`. Each of the other six,
+     as published (audio as it is ready), checks, builds its tests natively and for the web, and passes them natively there,
+     but for one case of `@kama/graphics` 0.3.0's, which held Linux to having no surface and is turned on its `main`.
+     **Then the ambient light and the node helpers,** kama-graphics' branch `gfx-30`. It is rebased on that `main` into three
+     commits on the Linux box (the local branch `gfx-30-next`, `1e77bbf`), its tree `gfx-30`'s with gpu 0.1.4, and every leg
+     passes there; the branch on GitHub is still the one before. **It publishes as 0.4.0,** since `add` is no longer called
+     on a `ref Group` and `NodePart.add` is gone. It is the one branch kept, since `main`'s CI would be red until the
+     pictures below are redrawn.
      **Just before `gfx-30` merges, two machines each redraw pictures on that branch,** look at each and push them
      to it, which the Linux box cannot do (the owner, 2027-01-01, "Windows box and Mac"):
      - **the Windows box: `tools/update-goldens.sh`,** for WARP's `light-ambient`, `light-units`, `material-standard`,
@@ -9461,15 +9458,17 @@ commit:
       and both examples in each pinned browser. `.scratch/gpu14/gate.sh native|web K10|K26` runs each half, and `sweep.sh
       <package> K26` holds another package to 0.10.26.
   - **Rebased on `main` with gpu 0.1.4, every leg passes on kama 0.10.0:** 2,338 cases on the 4090 and 2,336 on lavapipe, 2,376 in
-    Chrome for Testing with its 24 goldens and 2,335 in Firefox, debug and release each. The five commits under it pass the same
-    way, 2,278, 2,276, 2,316 and 2,275, and natively on 0.10.26 too. `.scratch/gpu14/gsnap.sh` makes the copy they run on.
+    Chrome for Testing with its 24 goldens and 2,335 in Firefox, debug and release each. The commits under it, `main`'s now, pass
+    the same way, 2,278, 2,276, 2,316 and 2,275, and natively on 0.10.26 too. Its whole gate, the browsers apart, has one red, the
+    cube's native frame against WARP's picture, which the Windows box redraws. `.scratch/gpu14/gsnap.sh` makes the copy they run on.
   - **To run again here:** `.scratch/gfx30b/ck.sh` checks the library and its tests, `K=` another compiler; `r188/run.mjs` and
     `r188/extras.mjs` print r188's own numbers; `cost/old` and `cost/new` time 10,000 nodes before and after.
 - **Next here,** each the owner's first where it is a decision:
   1. **Go on with everyday three.js, its third part: every shape three.js has, each held to r188's vertices,** item 3 below.
      - **It goes on kama-graphics' `main`,** rebased before each push (the owner, 2027-01-02), and not on `gfx-30`: a shape is
        vertices alone, so it moves no picture and waits for no machine. The worktree is `../kama-graphics-linux`, on a detached
-       head at `main`; push with `git push origin HEAD:main`. The compiler is the pin, 0.10.0, `.scratch/kama-dev5-src`, and the
+       head at `main`, every package from the registry; push with `git push origin HEAD:main`. `KAMA` for the scripts in
+       `.scratch/gfx30` and `.scratch/gpu11`, whose own default is 0.9.1523, is the pin, 0.10.0, `.scratch/kama-dev5-src`, and the
        newest checked is 0.10.26, `.scratch/kama-dev7-src`. `../kama-graphics` and `../kama-gpu` stay at `.siblings`' commits, as
        kyoten builds on them.
      - **Claim it first,** in kama-graphics' ROADMAP row of GFX-30, pushed on its own.
@@ -9497,8 +9496,7 @@ commit:
      with the owner's word for each push:
      - **the X11 handle and the pads are built and pushed** (above), in `0.1.1`, which the Mac publishes at
        `3537978` (the owner, 2027-01-01);
-     - **the surface is built** (above), on kama-gpu's `main` and, once `@kama/gpu` 0.1.4 is published, on kama-graphics' (§ Where
-       it stands' Next, item 4). Left of GPU-11 here: the Steam Deck;
+     - **the surface is built** (above), on kama-gpu's `main` and kama-graphics'. Left of GPU-11 here: the Steam Deck;
      - **the hello cube and fps in a window wait for kyoten's own port** (KYR-107), which moves last: then the tool's tests
        and the gate's cases that hold "no surface here" are turned as the packages' were. **One question for the owner
        then:** the engine's native loop is `Pace::EveryRefresh` (`engine/src/platform/play.kama`) and leaves the waiting to
