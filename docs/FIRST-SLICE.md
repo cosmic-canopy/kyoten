@@ -9354,7 +9354,7 @@ commit:
     driver alone for its leg, and is left unset for the 4090's: naming NVIDIA's hides lavapipe, and the cases of a
     fallback adapter fail.
 - **Everyday three.js's first part, ambient light as r188 has it** (GFX-30, claimed on kama-graphics' `main`, `20f94d8`;
-  2027-01-01, on its branch `gfx-30`, `b44cfb3`, off `gpu-11-linux`). A metal under ambient light alone shows its colour, and an
+  2027-01-01, on its branch `gfx-30`, `21a77d3`, off `gpu-11-linux`). A metal under ambient light alone shows its colour, and an
   occluded surface darkens as r188's. What it is held to, the two places it leaves r188 and what it costs are rendering.md
   § Decided, that day's entry.
   - **It waits for two machines' pictures** before it merges, after `gpu-11-linux` (§ Where it stands' Next, item 4).
@@ -9364,7 +9364,8 @@ commit:
   - **To run again here:** `.scratch/gfx30/legs.sh <tree> <legs>` runs the tests page and the cube in each pinned browser, debug
     and release, and the cube's web size, each leg in a copy of its own, side by side; `gr.sh <tree> debug release` the native
     tests on both drivers; `pics.py <page.log> <tree>` lays moved pictures beside the old ones; `fill.py <tree>` turns
-    `examples/instances` into a lit box filling the frame, for the GPU's time a pixel.
+    `examples/instances` into a lit box filling the frame, for the GPU's time a pixel. `muts.sh` runs mutations in four
+    worktrees under Xvfb: with no display two window cases fail unmutated, and every mutation then reads as caught.
 - **Next here,** each the owner's first where it is a decision:
   1. **Go on with everyday three.js, its second part: `visible` and the node helpers,** item 3 below.
      - **It goes on the branch `gfx-30`,** or one off it, in `../kama-graphics-linux`, built by `.scratch/kama-dev3-src`
