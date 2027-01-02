@@ -1553,21 +1553,25 @@ laid out c5:
 **Next:**
 - **Under way on the Windows box: kama's `const` rules** (KYR-107; the owner, 2027-01-01: "This session, all seven").
   Every `@kama` package, kyoten and both examples move past kama's KR-532 at once, each package under a row it claims.
-  **Until it is pushed, the Linux box starts no work in kama-graphics, kama-gpu or kama-image, its culling in compute
-  among it, and the Mac none in kama-audio.** The owner cuts a kama release once its CI is green; the Mac then publishes
+  **The packages' half is pushed (item 0), so no machine waits to start:** work in kama-image and kama-audio starts from their
+  `main`, and in kama-gpu and kama-graphics from a branch of its own off `const-rules`, merged once that version is published, so
+  0.1.3 and 0.3.0 publish as they were tested. The owner cuts a kama release once its CI is green; the Mac then publishes
   window, image, jolt and audio, then gpu and imagediff, then graphics; and kyoten's pin moves last. This is the answer
   to the Linux box's Next, item 2. **What is left, in order:**
-  1. **kama's CI, which its release waits on:** on `60f1320a` red on macOS alone, in the "Test suite" step (run 53182771753),
-     with `87e4c74a` running (53197381493). A release past `e6635a99` means the compiler built again at its tag, and each check again.
-  2. **CI on kama-audio,** the Mac's: `c9b89c0` was red on its size and instruction records alone, and `8232ec7` (AUD-66) holds
-     what the Mac found, running as 53197268767. Its `FEATURES.md` still quotes the sizes before, which its gate fails.
-  3. **What is left of the gates of `@kama/gpu` and `@kama/graphics` on the Windows box,** after a restart, one at a time from a
-     UCRT64 login shell with nothing else building: gpu's Firefox legs, `ONLY=firefox bash .scratch/s115/gpu-legs.sh`, and
-     graphics' web part, `bash .scratch/s115/gfx-web.sh` with `KG_GATE_INNER=1`, or its whole gate through
-     `.scratch/s114/guarded.sh`. Each install changes their `kama.lock` files, which are put back with git.
+  0. **Ready to read and audit on any machine now:** window `3537978`, image `27bcd00`, jolt `b47ab17` and audio `4252515`, each
+     its `main`; and gpu `649abec`, imagediff `5ab7f45` and graphics `9124389`, each on its branch `const-rules`, which runs no CI,
+     since their `main` can be green only once the packages they name are published. To build one of those three, clone the
+     packages it names beside it, and put a `kama.local.json` beside each of its manifests that names an `@kama` package,
+     overriding it with its checkout. It takes kama at 0.9.1523 or later. A fix is a commit on that branch.
+  1. **kama's CI, which its release waits on:** on `87e4c74a` red on macOS alone, in the "Test suite" step (run 53197381493), with
+     `c82fa45e` queued (53220294194). A release past `e6635a99` means the compiler built again at its tag, and each check again.
+  2. **CI on kama-audio's `4252515`,** the Mac's, running as 53219636993.
+  3. **The gates on the Windows box:** `@kama/imagediff`'s and `@kama/gpu`'s are whole, gpu's last two legs, Firefox debug and
+     release, 516 cases each, none failed. `@kama/graphics`' browser runs are under way: `bash .scratch/s115/gfx-web.sh` with
+     `KG_GATE_INNER=1`. Each install changes their `kama.lock` files, which are put back with git.
   4. **Published from the Mac once the release is out:** window, image, jolt and audio, at the commits above. Then gpu and
-     imagediff: their `kama.local.json` files removed (`.scratch/s114/local-real.py <repo> off`), their locks made on the
-     published versions, pushed, published. Then graphics, the same way.
+     imagediff: their `kama.local.json` files removed (on the Windows box, `.scratch/s114/local-real.py <repo> off`), their locks
+     made on the published versions, `const-rules` merged into `main` and pushed, published. Then graphics, the same way.
   5. **kyoten:** Jolt's adapter's tests, the tool's fixtures, the hello cube, fps and vr checked and run on the scratch copy
      (`.scratch/s115/port.sh`, `.scratch/s115/tool.sh kyoten <step>…`), then the port and the bump in one
      push, the examples first, its web sizes measured last.
