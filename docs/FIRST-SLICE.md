@@ -1589,8 +1589,8 @@ laid out c5:
      differs from it in its changelog's date and two lines of docs alone; sfx's web code, 148 and 171 B over its records on
      0.10.0, is recorded with the reason. Nothing of kyoten's names 0.2.0 but by its override until the registry serves it.
      **Then the surfaces on Linux and macOS** (§ The Linux box, and the Mac's second session of 2027-01-01). **kama-gpu's are
-     on its `main`,** rebased there on 2027-01-02 (`9a4b474`) with a fix for kama's next release, as 0.1.4: once its CI is
-     green the owner publishes it. Then kama-graphics', its branch `gpu-11-mac`, whose tests ask for 0.1.4. **Then the
+     on its `main`,** rebased there on 2027-01-02 (`9a4b474`) with a fix for kama's next release, as 0.1.4: **ready to publish at `e5a4c67`,** its CI green on
+     Linux, Windows and macOS. Then kama-graphics', its branch `gpu-11-mac`, whose tests ask for 0.1.4. **Then the
      ambient light and the node helpers,** kama-graphics' branch `gfx-30`, which holds its `gpu-11-mac` and 0.3.0's `main`
      whole (§ The Linux box). **It publishes as 0.4.0,** since `add` is no longer called on a `ref Group` and `NodePart.add`
      is gone.
