@@ -1565,7 +1565,9 @@ laid out c5:
      overriding it with its checkout. It takes kama at 0.9.1523 or later. A fix is a commit on that branch.
   1. **kama's CI, which its release waits on:** on `87e4c74a` red on macOS alone, in the "Test suite" step (run 53197381493), with
      `c82fa45e` queued (53220294194). A release past `e6635a99` means the compiler built again at its tag, and each check again.
-  2. **CI on kama-audio's `4252515`,** the Mac's, running as 53219636993.
+  2. **CI on kama-audio's `4252515`,** run 53219636993: green on Linux and Windows, its macOS job still going when the Mac's session
+     ended. The Mac took the red run on `c9b89c0` and found what kama costs the package (§ The Mac's session of 2027-01-01);
+     **look there before recording `@kama/graphics`' cube,** 9.4 KB over its web record from kama alone.
   3. **The gates on the Windows box:** `@kama/imagediff`'s and `@kama/gpu`'s are whole, gpu's last two legs, Firefox debug and
      release, 516 cases each, none failed. `@kama/graphics`' browser runs are under way: `bash .scratch/s115/gfx-web.sh` with
      `KG_GATE_INNER=1`. Each install changes their `kama.lock` files, which are put back with git.
@@ -3397,6 +3399,42 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   parallel on each runner, scheduled from CI's per-group times; `--only <group>:<fixture>` runs one fixture's function;
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
+
+**The Mac's session of 2027-01-01** (`@kama/audio`: what kama 0.9.1523 costs it, then its AUD-30, step 7g, several listeners and
+sounds fixed to the head; the owner's plan approved, and two questions answered). **Two players are heard on one pair of speakers.**
+- **CI was red from the move to kama 0.9.1523,** and no sound was wrong: five web builds were 3.7 to 10.3 KB over their records, and
+  the loop executed 2.4 % more instructions. Each was found function by function (kama-audio's AUD-66, retired):
+  - *nearly all of the web's growth is kama's:* since 0.9.1284 an element read through the object of a `Shared` is checked for
+    exclusivity, and the method that checks is compiled for speed and written out at its callers (its KAUD-33). **For
+    `@kama/graphics`, whose cube grew 9.4 KB over the same kamas:** look there first. Emptying `KAMA_CALL_CHECK` and
+    `KAMA_CALL_NONE` in a copy of kama's `include/kama_runtime.h` says how much of it is that, in two builds;
+  - *seven tenths of the loop's growth is kama's,* which now binds every argument of a call to a temporary (its KAUD-34);
+  - *one was the package's,* a node copied twice by the render's walk. With that gone, sfx executes fewer than before the move.
+- **CI's instruction counts can be had on this Mac** before a push, from CI's own toolchain in a container (kama-audio's
+  `AGENTS.audio.md`, the session's entry), so a change is weighed on x86_64 and arm64 both.
+- **What was wrong with one listener.** With two players on one screen, a footstep 4 m to the left of one is 5 m to the right of
+  the other. Heard by the nearer alone it jumps from speaker to speaker as the enemy runs between them. And a radio in a
+  helmet, placed in the world, slides round the head as the head turns.
+- **The owner's answer** ([design/audio.md](design/audio.md) § Decided, 2027-01-01): the blend, FMOD Studio's rule, as the production
+  answer; and a headset for each player later, on top of it, filed as the package's AUD-65.
+- **Built in the package** (kama-audio `4252515`, its decision 138), test-first: a sound is as loud as for the nearest player and in
+  both speakers, more on that player's side; each listener has a weight, so a game fades from one camera to another; each
+  emitter says who hears it, and may be fixed to the head. 45 cases and 99 mutations, 95 caught and four that change no sample.
+  One listener sounds as it did, to the bit. Its listening bench has a second listener to drag, which nobody has heard yet.
+- **kyoten takes none of it yet:** its pin, 0.9.1232, cannot read the package until KYR-107's last step. Then how a game says
+  which listener is which player's, and that a sound is fixed to the head, is asked with split screen's own row.
+- **CI:** kama-audio's run on `4252515` (53219636993) is green on Linux and Windows, its two instruction counts what this Mac had
+  said before the push, to within 2. Its macOS job, which takes two and a half hours, was still going at the readying; the package's
+  whole gate passed on this Mac, in both pinned browsers.
+- **The next session starts here:**
+  - *Publishing, once the owner has cut a kama release at 0.9.1523 or later and says so:* window `3ac4fab`, image `27bcd00`, jolt
+    `b47ab17` and audio at `4252515`, as § Next has it. Nothing had been released past 0.9.1392 at this session's end.
+  - *Then, or while it is awaited, native windows on macOS* (the owner, 2027-01-01): `@kama/window`'s WIN-12, its Cocoa handle,
+    beside the X11 one the Linux box pushed (`d8f892f`), on `main`; then `@kama/gpu`'s GPU-11, its surface on a `CAMetalLayer`,
+    on a branch of its own off `const-rules`, where GPU-23 is; and pads through the SDL the other two read them by. Each row is
+    claimed by its half first.
+  - *`@kama/audio`'s own Next* holds the rest: sfx's uses, which is asked, and the owner's ear on the bend and on two listeners,
+    when they ask for it.
 
 **The Mac's session of 2026-12-31** (`@kama/gpu` 0.1.2 published, then `@kama/audio`'s AUD-30, its step 7f, Doppler, and
 kyoten takes it; the owner's plan approved, and three questions answered). **A sound's pitch drops as it passes.**
