@@ -9126,3 +9126,35 @@ the chat that day.
       GFX-2's transparency; the shader functions and the slots; a geometry changed in place; then what the cube's rows
       left in no slice, ACES and Reinhard, SMAA and FXAA, and bump maps;
     - Gaussian splats, WebP and AVIF images, and copies between textures are rows a program asks for, in no slice.
+  - **Built: ambient light reflected and occluded as r188 has it** (kama-graphics `b44cfb3`, 2027-01-01, on the branch `gfx-30`,
+    off `gpu-11-linux`): GFX-30's first part, in `PhysicalLightingModel.indirect`, so in every `MeshStandardMaterial`.
+    - **What a surface reflects:** the radiance times what a dielectric's lobe and a metal's reflect, mixed by the metalness,
+      r188's `EnvironmentBRDF_MultiScattering` now one shader function for both. A metal under ambient light alone, black
+      before, shows its colour.
+    - **Its occlusion:** the diffused part's through `multiBounceOcclusion`, and the reflected part's own, by its angle and
+      roughness, through the same. So a light surface darkens less in its crevices than a dark one.
+    - **What a model is handed gained two members,** and a program's own model that reads neither is unchanged:
+      `IndirectInputs.radiance(direction:, roughness:)`, the light arriving along a direction, which for an ambient light is
+      the same from every side, so an environment's image and a hemisphere light join there; and `occluded()`.
+      `reflectedDirection` and `environmentBrdfMultiScattering` are public, for such a model to use them.
+    - **Two things differ from r188, each where its formula gives no answer a surface can have:**
+      - the average reflectance is held at 1. The two are the same up to a colour of 1. Past it r188's sum of bounces runs
+        away: a rough metal facing the camera reflects 15.45 times the light at a colour of 1.5, without end near 1.55, and
+        −2.48 times it at 2. Held, it gives 1.5 and 2.0;
+      - the specular occlusion raises no number below 0 to a power, which WGSL does not define. An `aoMapIntensity` above 1
+        makes one.
+    - **The occlusion's arithmetic is left out where a material gives none.** r188 writes it always, and it comes to between
+      1 and 1.0001.
+    - **Seven pictures moved and no other:** `light-ambient`, `light-units`, `material-standard`, `material-unlit`'s lit
+      box, `exposure`, `nodes-override` and the cube's, each looked at. SwiftShader's are written; WARP's and the cube's
+      arm64 one wait for the Windows box and the Mac (FIRST-SLICE § Where it stands' Next, item 4), so until then those
+      goldens are red there, and the cube's native run on Linux, which is compared with WARP's.
+    - **What it costs:** 2,947 B of the cube's web code, 265,192 B to 268,139 B on one machine, in every program with a
+      `MeshStandardMaterial`, its occlusion's functions among it. On the RTX 4090, a lit box filling 8192 by 8192 with no
+      multisampling: the shaded pass took 0.657 ms where it took 0.588, and 0.784 where it took 0.599 with an occlusion,
+      so about 0.009 and 0.023 ms of a 4K frame. At 4K with 4x the two took the same, 0.12 ms, the samples' writing hiding
+      it. `examples/instances` was to be timed and draws unlit materials alone, which this leaves as they were.
+    - **Held by** a float64 reference that agrees with what r188 itself drew here on 13 surfaces within 0.0002, and the drawn
+      cases on it, 17 red before the change. Its 44 mutations are running.
+    - **Checked:** natively on the 4090 and lavapipe, and in the pinned Chrome for Testing and Firefox, debug and release;
+      on kama 0.10.0 (`13895f30`) natively; and the 92 sample models, 139 SAME and 53 DEPARTS as before.

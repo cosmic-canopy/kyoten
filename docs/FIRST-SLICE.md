@@ -1582,7 +1582,16 @@ laid out c5:
      imagediff: their `kama.local.json` files removed (on the Windows box, `.scratch/s114/local-real.py <repo> off`), their locks
      made on the published versions, `const-rules` merged into `main` and pushed, published. Then graphics, the same way.
      **Then Linux's surface,** the branch `gpu-11-linux` of each (§ The Linux box): kama-gpu's merged and published as 0.1.4, then
-     kama-graphics', whose tests ask for it.
+     kama-graphics', whose tests ask for it. **Then the ambient light,** kama-graphics' branch `gfx-30`, off its `gpu-11-linux`
+     (§ The Linux box). **Just before it merges, two machines each redraw pictures on that branch,** look at each and push them
+     to it, which the Linux box cannot do (the owner, 2027-01-01, "Windows box and Mac"):
+     - **the Windows box: `tools/update-goldens.sh`,** for WARP's `light-ambient`, `light-units`, `material-standard`,
+       `material-unlit`, `exposure` and `nodes-override`, and the cube's `warp.png`. No other may move. kyoten's rendering.md
+       § Decided, 2027-01-01, says what each should show: a metal's dark faces take its colour, and the rest brighten a little.
+       **Its gate may find the cube's web code about 235 B over the record,** 268,139 B, which was measured on Linux: the tree
+       before it measured 265,192 B there and 265,427 B on Windows. That much is the host's, recorded with that reason;
+     - **the Mac: the same script,** for the cube's `swiftshader-arm64.png` alone, and its tests' SwiftShader goldens, which
+       the Linux box wrote, must match.
   5. **kyoten: the port is on its own branch `const-rules`,** on kama 0.9.1523, its `.siblings` naming the packages' commits
      of item 0 and `@kama/image` among them, so CI runs the whole gate on it as on `main` (CI takes each package from GitHub,
      so nothing waits on a publish). Run 53236650975 on `417abf8` was green but for the two frames above and both games' web
@@ -9344,12 +9353,23 @@ commit:
     display, and `.scratch/gpu11/gg.sh <tree> [release]` `@kama/graphics`' on both. `VK_ICD_FILENAMES` names lavapipe's
     driver alone for its leg, and is left unset for the 4090's: naming NVIDIA's hides lavapipe, and the cases of a
     fallback adapter fail.
+- **Everyday three.js's first part, ambient light as r188 has it** (GFX-30, claimed on kama-graphics' `main`, `20f94d8`;
+  2027-01-01, on its branch `gfx-30`, `b44cfb3`, off `gpu-11-linux`). A metal under ambient light alone shows its colour, and an
+  occluded surface darkens as r188's. What it is held to, the two places it leaves r188 and what it costs are rendering.md
+  § Decided, that day's entry.
+  - **It waits for two machines' pictures** before it merges, after `gpu-11-linux` (§ Where it stands' Next, item 4).
+  - **The hello cube and the FPS demo will look different once kyoten takes this version,** after its own port (KYR-107): their
+    default makeup sets an ambient light of 0.5. Their goldens are looked at and written again then, and their web code
+    recorded, about 2.9 KB more each.
+  - **To run again here:** `.scratch/gfx30/legs.sh <tree> <legs>` runs the tests page and the cube in each pinned browser, debug
+    and release, and the cube's web size, each leg in a copy of its own, side by side; `gr.sh <tree> debug release` the native
+    tests on both drivers; `pics.py <page.log> <tree>` lays moved pictures beside the old ones; `fill.py <tree>` turns
+    `examples/instances` into a lit box filling the frame, for the GPU's time a pixel.
 - **Next here,** each the owner's first where it is a decision:
-  1. **Start with everyday three.js, its ambient light,** item 3 below: Linux's window is built, and what is left of it waits
-     on publishing (item 2). The wait for the Windows box's port is over (§ Where it stands' Next: "no machine waits to start").
-     - **It goes on a branch off kama-graphics' `gpu-11-linux`,** which is off `const-rules` and has Linux's window cases, in
-       `../kama-graphics-linux`, built by `.scratch/kama-dev3-src` (0.9.1523) on the checkouts its `kama.local.json` files
-       name. `../kama-graphics` and `../kama-gpu` stay at `.siblings`' commits, as kyoten builds on them.
+  1. **Go on with everyday three.js, its second part: `visible` and the node helpers,** item 3 below.
+     - **It goes on the branch `gfx-30`,** or one off it, in `../kama-graphics-linux`, built by `.scratch/kama-dev3-src`
+       (0.9.1523) on the checkouts its `kama.local.json` files name. `../kama-graphics` and `../kama-gpu` stay at `.siblings`'
+       commits, as kyoten builds on them.
      - **`.kama-pin/` is rebuilt, and every checkout brought level, once kyoten's own port is merged;**
   2. **native windows on Linux, built but for what waits** (the owner, 2027-01-01: "I suppose we do linux here and mac does
      mac?"; target-platforms.md § Decided, that day's entry): WIN-12's Linux half and GPU-11's, each claimed by its half,
@@ -9375,16 +9395,12 @@ commit:
          machine that builds it installs them, CI's among them. A run that takes the focus says so first;
   3. **everyday three.js, before the rung** (the owner, 2027-01-01, "yes to all three"; rendering.md § Decided, that
      day's entry, from the audit against r188, research/graphics.md § 13), all in kama-graphics:
-     - **first its rows:** `python3 .scratch/audit-r188/apply-rows.py <a checkout of kama-graphics' main>` puts the 15 into
-       FEATURES.md and the slice into ROADMAP.md, as GFX-30, and writes nothing where an anchor has moved. Run on copies of
-       `main` (`10494c8`), `const-rules` and `gpu-11-linux` on 2027-01-01, both of the package's checks passed on each. It is
-       the claim, pushed first with the owner's word. "Images" there says planned and is built: it takes cases under its
-       name, `images: …`, and its budget;
-     - **then ambient light as r188 has it,** red first on a metal under it alone, which is black now. r188's own numbers
-       are § 13's table, and `.scratch/audit-r188/page-188.html`, `ask.mjs` and `ambient.py` give more of them;
-     - **then the slice's parts in order,** with two questions for the owner as their part comes up: what `traverse` and
-       `clone` are where a method cannot hand back the `Shared` that holds its object (KY-58, kama's KR-395), and what
-       `userData` holds, with no untyped value;
+     - **its rows are in and it is claimed** (`20f94d8` on `main`, and on `gfx-30`). "Images" there says planned and is built:
+       it takes cases under its name, `images: …`, and its budget;
+     - **its first part, ambient light, is built** (above);
+     - **then the slice's other parts in order,** `visible` and the node helpers first, with two questions for the owner as
+       their part comes up: what `traverse` and `clone` are where a method cannot hand back the `Shared` that holds its
+       object (KY-58, kama's KR-395), and what `userData` holds, with no untyped value;
   4. **then the track's second rung, culling in compute,** writing the list the draws read now (rendering.md § Decided,
      2026-12-29, the track, and 2026-12-30, what a renderer built on `@kama/gpu` 0.1.2 must know). **Its questions
      are the owner's, and may be asked and recorded while this box waits,** the first two read for at source in the
@@ -9400,9 +9416,8 @@ commit:
   6. **on the Mac beside the next publish, Safari's run** of kama-image's `imagetests --page`: Safari has no headless
      mode, and Apple's own library decodes a JPEG there, so a sound file's pixels may differ by a little, which is then
      a question for the owner;
-  7. **the other 92, held at `789147f`,** whose `src/` is `2d332e1`'s, and due once kama-graphics' `src/` moves past it,
-     as KYR-107 will move it, `node .scratch/kg-tools/corpus/run92.mjs` once `kg-probe` is rebuilt on the tree, its
-     tally held to 139 SAME and 53 DEPARTS or each change answered;
+  7. **the other 92, held at `gfx-30`'s `b44cfb3`,** every line as the run before it, 139 SAME and 53 DEPARTS: due again once the
+     loader moves, `node .scratch/kg-tools/corpus/run92-gfx30.mjs` once its probe, `.scratch/gfx30/probe`, is rebuilt;
   8. **CI, read before the rest:** kama-graphics' run 53168881063 on `10494c8`, the Windows box's claim on top of
      `db67e35`, is green on all three machines, the fix's own proof, Windows, among them. kyoten's, green at `f6cd906`,
      is the Windows box's, read as the work goes. No push lands while a run it would cancel is in progress; docs alone
