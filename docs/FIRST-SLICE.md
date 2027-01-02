@@ -1540,10 +1540,13 @@ laid out c5:
 - **`@kama/graphics`:** every native part of its gate, 4,765 checks, none failed, and its web builds but the release test page.
   No page has run. Its cube's web code is recorded at 265,427 B, 10,200 more, of which 6,463 are kama's check at each element
   read through a `Shared`'s object (kama-audio's KAUD-33).
-- **KYR-105 is written and not proven:** the lookup, the two queues, the tool's half, and a world of the `worlds` fixture,
-  `spawned`, whose lines were worked out by hand first. Its lookup's and queues' 64 cases pass and the tool builds; no fixture
-  has run, and `kama check` of the engine with it has not finished. It is on the branch `kyr-105` of the scratch copy, in
-  `.scratch/s114/m/kyoten-105`.
+- **KYR-105's cases pass natively in debug:** every fixture of the tool and the engine's 2,441 cases, none failed, the `spawned`
+  world's among them, whose lines were worked out by hand first, run before the two mends below. Its mutations are running. It is on the branch `kyr-105` of the
+  scratch copy, `.scratch/s114/m/kyoten-105`, on top of the port.
+- **The port's first whole run on CI found two debug frames past 64 KiB,** one on Linux and macOS, one on macOS alone (run 53236650975): kama
+  copies a large field onto the stack before it stores it through an index (KY-113), and `startWorld` held two rows of every prefab.
+  Both are mended in the tool (`10fed37`, `8f1494c`). The guard is off on Windows, where `.scratch/s115/measure.sh <copy> <bytes>
+  <game>` now shows what it would refuse, in a minute. Every generated function with a branch for each kind of entity still grows: KYR-108.
 - **Settled as it was written, for the owner to object to:** a component holding an `isize`, a `usize`, a C `long` or a pointer is
   refused at build, since a chunk would hold more of its rows on one platform than on another and entities would be ordered
   otherwise; and a prefab that names a file may not be created while a game runs until it is decided when its files load.
@@ -1564,8 +1567,8 @@ laid out c5:
      packages it names beside it, and put a `kama.local.json` beside each of its manifests that names an `@kama` package,
      overriding it with its checkout. It takes kama at 0.9.1523 or later. A fix is a commit on that branch.
   1. **A kama release, which is the owner's to ask for:** CI on `8a1c5f7e` is green on every leg, macOS's among them (run 53223082510).
-     KY-111 and a second panic of its kind are fixed in kama's 0.9.1533 and 0.9.1534, not pushed yet: the release should hold
-     both. Past `e6635a99`, the compiler is built again at the tag, and each check is run again.
+     KY-110 to KY-113 and a second panic of KY-111's kind are fixed in kama's 0.9.1533 to 0.9.1542, not pushed yet: the release should
+     hold them. Past `e6635a99`, the compiler is built again at the tag, and each check is run again.
   2. **CI on kama-audio's `4252515`** is green on every leg (run 53219636993). The Mac took the red run on `c9b89c0` and found what kama
      costs the package (§ The Mac's session of 2027-01-01). The same cause is most of what `@kama/graphics`' cube grew, measured
      and written in its record (its GFX-29).
@@ -1576,17 +1579,19 @@ laid out c5:
      imagediff: their `kama.local.json` files removed (on the Windows box, `.scratch/s114/local-real.py <repo> off`), their locks
      made on the published versions, `const-rules` merged into `main` and pushed, published. Then graphics, the same way.
   5. **kyoten: the port is on its own branch `const-rules`,** on kama 0.9.1523, its `.siblings` naming the packages' commits of item 0
-     and `@kama/image` among them, so CI runs the whole gate on it as on `main` (CI takes each package from GitHub, so nothing waits on a publish). Natively in debug on
-     the Windows box the engine's 2,398 cases, Jolt's adapter's 91 and the hello cube's passed. Each game's web code is over its
-     record, from kama: the records are written from that run, fps's in its own repository. Once the release is out, the branch
-     moves to its tag, `.siblings` to each package's `main`, `@kama/image` leaves it, and the branch is merged into `main`.
+     and `@kama/image` among them, so CI runs the whole gate on it as on `main` (CI takes each package from GitHub, so nothing waits on a
+     publish). Run 53236650975 on `417abf8` was green but for the two frames above and both games' web sizes; run 53246981030 on
+     `b855ef1` has the mends and the records, fps's on its own branch `const-rules` (`21280c5`), which `.siblings` names. Once the release
+     is out, the branch moves to its tag, `.siblings` to each package's `main` and fps's, `@kama/image` leaves it, and the branch is merged
+     into `main`, fps's first.
 - **For the Mac, once it has published:** native windows on macOS, which the owner gave it on 2027-01-01 ("mac does mac";
   target-platforms.md § Decided, that day's entry): WIN-12's Cocoa handle, GPU-11's `CAMetalLayer` surface on it, and pads
   through SDL3. Claim each row by its half; the Linux box takes Linux's. GPU-11 waits for kama-gpu's GPU-23.
 - **CI on the 113th session's push** (`f6cd906`) is green on every leg (run 53101282423).
 - **Then creating and destroying entities,** written by the 115th session and to be proven (KYR-105; components.md § Decided, 2027-01-01): `ref Create<P>` and `ref
-  Destroy`, refused on `main` as not built yet. First `.scratch/s115/tool.sh kyoten-105 fix-refusal:processors fix-worlds`, then the fixtures whose
-  hand-written callers changed, its mutations, the handle probe on wasm, and both games' web sizes, since every world now holds its prefabs.
+  Destroy`, refused on `main` as not built yet. Left: its mutations (`.scratch/s115/gm.sh`, the generator's; `mutall.sh`, the lookup's and the
+  queues'), the handle probe on wasm, and both games' web sizes, since every world now holds its prefabs. Then its Built record and its
+  commits brought onto `main` after the port.
   **To ask:** when the files of an entity made while a game runs load. Bullet marks and sparks for fps's gun are its first use. Then slice B (KYR-12).
   - **Decided, in components.md, so not asked again:** both apply at the end of their phase, sorted by chunk; a removal moves
     the chunk's last row into the gap (question 4); every table has a ceiling, a full one refuses by default, and evicting the
