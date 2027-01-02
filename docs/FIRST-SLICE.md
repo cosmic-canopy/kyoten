@@ -1578,6 +1578,8 @@ laid out c5:
   4. **Published from the Mac once the release is out:** window, image, jolt and audio, at the commits above. Then gpu and
      imagediff: their `kama.local.json` files removed (on the Windows box, `.scratch/s114/local-real.py <repo> off`), their locks
      made on the published versions, `const-rules` merged into `main` and pushed, published. Then graphics, the same way.
+     **Then Linux's surface,** the branch `gpu-11-linux` of each (§ The Linux box): kama-gpu's merged and published as 0.1.4, then
+     kama-graphics', whose tests ask for it.
   5. **kyoten: the port is on its own branch `const-rules`,** on kama 0.9.1523, its `.siblings` naming the packages' commits of item 0
      and `@kama/image` among them, so CI runs the whole gate on it as on `main` (CI takes each package from GitHub, so nothing waits on a
      publish). Run 53236650975 on `417abf8` was green but for the two frames above and both games' web sizes; run 53246981030 on
@@ -9327,19 +9329,13 @@ commit:
     driver alone for its leg, and is left unset for the 4090's: naming NVIDIA's hides lavapipe, and the cases of a
     fallback adapter fail.
 - **Next here,** each the owner's first where it is a decision:
-  1. **Wait for the Windows box's KYR-107,** kama's `const` rules in every package, kyoten and both examples at once
-     (the owner, 2027-01-01; § Where it stands' Next). **Until it is pushed this box starts nothing in kama-graphics,
-     kama-gpu or kama-image,** the rung below among it. Once it is: bring every checkout here level with origin, rebuild
-     `.kama-pin/` at the new `.kama-version` (AGENTS.kyoten.md § Build), and install the packages again. What this box
-     measured for it on 2026-12-31, on copies in `.scratch/bump1514/` at kama 0.9.1514, each package's library alone:
-     - kama's own `tools/respell-const.sh` respells them, and then `@kama/window`, `@kama/gpu`, `@kama/image` and
-       `@kama/jolt` (`ad2848e`) check as they are;
-     - `@kama/graphics` (`2d332e1`) has 34 errors left, nearly all a `const fn` handing out a handle that writes: 10 in
-       `scene.kama`, 9 in `material.kama`, 7 in `gltf.kama`, 4 in `nodes.kama`, 2 in `renderer.kama` and one each in
-       `node_builder.kama` and `texture.kama`. `@kama/audio` (`89e0917`) has 14, a handle read through a `const` place
-       and then written or passed on to write;
-     - the cube's web code was already 9,409 B over its record by kama's own growth at 0.9.1420, not yet looked into;
-  2. **then native windows on Linux, before the rung** (the owner, 2027-01-01: "I suppose we do linux here and mac does
+  1. **Start with everyday three.js, its ambient light,** item 3 below: Linux's window is built, and what is left of it waits
+     on publishing (item 2). The wait for the Windows box's port is over (§ Where it stands' Next: "no machine waits to start").
+     - **It goes on a branch off kama-graphics' `gpu-11-linux`,** which is off `const-rules` and has Linux's window cases, in
+       `../kama-graphics-linux`, built by `.scratch/kama-dev3-src` (0.9.1523) on the checkouts its `kama.local.json` files
+       name. `../kama-graphics` and `../kama-gpu` stay at `.siblings`' commits, as kyoten builds on them.
+     - **`.kama-pin/` is rebuilt, and every checkout brought level, once kyoten's own port is merged;**
+  2. **native windows on Linux, built but for what waits** (the owner, 2027-01-01: "I suppose we do linux here and mac does
      mac?"; target-platforms.md § Decided, that day's entry): WIN-12's Linux half and GPU-11's, each claimed by its half,
      with the owner's word for each push:
      - **the X11 handle and the pads are built and pushed** (above), in `0.1.1`, which the Mac publishes at
@@ -9347,7 +9343,11 @@ commit:
      - **the surface is built** (above). Left of GPU-11 here: its two branches merged once the packages under them are
        published, CI's Linux leg read then, and the Steam Deck;
      - **the hello cube and fps in a window wait for kyoten's own port** (KYR-107), which moves last: then the tool's tests
-       and the gate's cases that hold "no surface here" are turned as the packages' were;
+       and the gate's cases that hold "no surface here" are turned as the packages' were. **One question for the owner
+       then:** the engine's native loop is `Pace::EveryRefresh` (`engine/src/platform/play.kama`) and leaves the waiting to
+       `Fifo`, which does not wait on this box's desktop, so a game would draw some thousands of frames a second. Whether
+       a game states a most, as `Pace::AtMost(hz:)` would hold it, is asked with what other engines have, read at source;
+     - **WIN-30,** a minimised window that says so, is in kama-window's ROADMAP and unclaimed;
      - **two things that wait on nothing:**
        - **a real controller,** passed into this VM from virt-manager by the owner, a DualSense if there is one:
          `.scratch/win12/pad/` has the program that reads it. A few minutes of the owner's time, at a session's start, and
@@ -9357,12 +9357,13 @@ commit:
          `wayland-scanner` that comes with it, whose install asks for the owner's password. **One question for the owner
          first:** whether the package carries Wayland's and xkbcommon's headers, as it does udev's, or every Linux
          machine that builds it installs them, CI's among them. A run that takes the focus says so first;
-  3. **then everyday three.js, before the rung** (the owner, 2027-01-01, "yes to all three"; rendering.md § Decided, that
+  3. **everyday three.js, before the rung** (the owner, 2027-01-01, "yes to all three"; rendering.md § Decided, that
      day's entry, from the audit against r188, research/graphics.md § 13), all in kama-graphics:
-     - **first its rows:** `python3 .scratch/audit-r188/apply-rows.py ../kama-graphics` puts the 15 into FEATURES.md and
-       the slice into ROADMAP.md, at the next free GFX id, and writes nothing where an anchor has moved. On a copy of
-       `10494c8` both of the package's checks passed. It is the claim, pushed first with the owner's word. "Images"
-       there says planned and is built: it takes cases under its name, `images: …`, and its budget;
+     - **first its rows:** `python3 .scratch/audit-r188/apply-rows.py <a checkout of kama-graphics' main>` puts the 15 into
+       FEATURES.md and the slice into ROADMAP.md, as GFX-30, and writes nothing where an anchor has moved. Run on copies of
+       `main` (`10494c8`), `const-rules` and `gpu-11-linux` on 2027-01-01, both of the package's checks passed on each. It is
+       the claim, pushed first with the owner's word. "Images" there says planned and is built: it takes cases under its
+       name, `images: …`, and its budget;
      - **then ambient light as r188 has it,** red first on a metal under it alone, which is black now. r188's own numbers
        are § 13's table, and `.scratch/audit-r188/page-188.html`, `ask.mjs` and `ambient.py` give more of them;
      - **then the slice's parts in order,** with two questions for the owner as their part comes up: what `traverse` and

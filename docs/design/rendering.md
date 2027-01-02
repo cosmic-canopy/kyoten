@@ -779,9 +779,9 @@ the chat that day.
      SwiftShader runs WebGPU in Edge 157 with no extra flag and in the pinned Chrome for Testing with
      `--enable-unsafe-swiftshader`, the same bytes in both and on every run; WARP natively and as Firefox 160's fallback
      adapter, the same bytes. So the web's software golden is SwiftShader's, Windows' and Firefox's is WARP's, and
-     Linux's will be lavapipe's once measured. The browsers and drivers are pinned, so a bump that changes bytes shows
-     as a golden update to review. `@kama/gpu` gains WebGPU's `forceFallbackAdapter` (its GPU-15), which natively finds
-     WARP with every backend enabled (measured).
+     Linux's was to be lavapipe's once measured, and is WARP's by FLIP (target-platforms.md § Decided, 2027-01-01). The
+     browsers and drivers are pinned, so a bump that changes bytes shows as a golden update to review. `@kama/gpu` gains
+     WebGPU's `forceFallbackAdapter` (its GPU-15), which natively finds WARP with every backend enabled (measured).
   4. **On the reference machines, FLIP against the leg's software golden, and goldens kept as PNGs in the library's
      repository** ("I will take your recommendations as well").
      - Measured: the GPU and WARP differ at 0.29% of pixels by 1 step of 255; the GPU and SwiftShader at 0.42%, up to 72

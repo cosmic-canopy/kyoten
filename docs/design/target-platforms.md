@@ -436,7 +436,18 @@ stay outside the spike, with their roadmap rows.
     over as suboptimal. Configured at a size already stale, it never ends the program.
   - **Minimised, covered or hidden, it goes on drawing:** an X11 window keeps its size, GNOME keeps a minimised one
     mapped, and wgpu says `Occluded` on Metal alone. So `NoArea` and `Occluded`, which skip a frame on Windows and macOS,
-    do not come there. Whether a present then waits for a screen's refresh is unmeasured, as a virtual display has none.
+    do not come there.
+  - **A present does not wait for the refresh on this box's desktop,** where the VM's own adapter scans out the screens
+    and the 4090 only renders: about 4,000 frames a second with `Fifo`, shown or minimised, on both 60 Hz screens. It is
+    the desktop's: an OpenGL window with vsync on gives about 4,700 on the 4090 there. A desktop whose GPU drives the
+    screen, the Steam Deck's among them, is not measured.
   - **The cube's last frame there is measured against WARP's golden:** FLIP's mean is 0.00096 on the 4090 and 0.0023 on
     lavapipe (Mesa 25.2.8), under the limit of 0.005, with no pixel above 0.1, the same in debug and release.
-  - **Open, the owner's:** what the cube is held to there, and whether `@kama/window` says an X11 window is minimised.
+- **2027-01-01, the owner, on both of the surface's questions: "I'll take both of your recs."**
+  1. **On Linux the cube is held to WARP's golden by FLIP,** on a GPU and on lavapipe alike, as a GPU's is on Windows.
+     Rejected: a golden of lavapipe's, byte for byte, which rendering.md had planned (§ Decided, GFX-1's part 1, question
+     3). It is stricter, but lavapipe is whatever Mesa the system has, so an update of Ubuntu's could turn CI red with
+     nothing of ours changed.
+  2. **A minimised window says so, in `@kama/window`** (its WIN-30), so a program stops drawing into one on Linux as it
+     does on Windows. Read at source: Godot 4.6 and raylib stop drawing then, and SDL 3.4 and winit send an event.
+     Rejected: leaving it drawing at full cost, as wgpu does.
