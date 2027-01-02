@@ -24,7 +24,7 @@ empty until the walk-through fills it. The order to take them in, and why, is in
 | [ai-first-api.md](ai-first-api.md) | easy for AI from day one, as quick as Three.js | draft, one decision recorded (AI first; query and MCP built in) |
 | [version-manager.md](version-manager.md) | several engine versions side by side, and example projects to start from | deferred to KYR-38 |
 | [marketplace.md](marketplace.md) | the developer platform: build, deploy and sell | a separate product; the engine's side is KYR-44 |
-| [website.md](website.md) | kyotenengine.com: the site, its subdomains, provisioning and deployment | deferred to KYR-39 |
+| [website.md](website.md) | kyotenengine.com: the site, its subdomains, provisioning and deployment | under way, KYR-39 |
 | [examples.md](examples.md) | the example games (FPS, VR on Meta Quest), each its own repository, and the first vertical slice | draft, four decisions recorded |
 | [porting.md](porting.md) | porting tools: other engines' projects onto kyoten, three.js and Unity first | deferred to KYR-73 |
 | [benchmarks.md](benchmarks.md) | benchmarks against other engines | deferred to KYR-74 |
