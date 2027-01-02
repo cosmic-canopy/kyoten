@@ -130,6 +130,13 @@ unsafe fn void childrenTests(ref Tally t, ref Setup s) {
                          || passes.contains(substring: "// `worlds::kin::turnRoot` is given");
     check(t: t, name: "children: the chains are composed before a processor given a relative child's place, and never before one given none",
           ok: readersPlaced && !writersPlaced, why: "worlds.passes.generated.kama: " + passes);
+    // A column copied through the index that reaches its chunk takes a copy of it on the stack (KY-113), a family at a
+    // time in one function, past the 64 KiB a frame may take. The guard is off on Windows, so the text is held here.
+    check(t: t, name: "children: a column's previous sample is kept through a chunk lent to a function, never through an index",
+          ok: passes.contains(substring: "fn void keep_kyoten_world_RelativeTransform_rig_arm(ref Rig_armChunk c, int64 step) {\n")
+              && passes.contains(substring: "keep_kyoten_world_RelativeTransform_rig_arm(c: ref w.table_rig_arm.chunks[k], step: step);\n")
+              && !passes.contains(substring: "].previous_relativeTransform =") && !passes.contains(substring: "].previous_worldTransform ="),
+          why: "worlds.passes.generated.kama: " + passes);
 
     // The render lists (components § Decided, 2026-12-09, questions 3 and 4): a relative child drawn at its chain
     // composed at the frame's time, each level's own value blended, parents first. `crane` at (0, 0, -20) turns a

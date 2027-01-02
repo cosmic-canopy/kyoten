@@ -990,6 +990,7 @@ fn string sumType(const ref string path) { return "Sum_" + flat(path: path); }
 fn string deliverFn(const ref string path) { return "deliver_" + flat(path: path); }
 fn string sentLocal(const ref string path) { return "sent_" + flat(path: path); }
 fn string dropsMethod(const ref string path) { return "drops_" + flat(path: path); }
+fn string keepFn(const ref string path, const ref Family f) { return "keep_" + flat(path: path) + "_" + f.ident(); }
 
 // The components a processor of `phase` sends, by full path, sorted; every phase's when `all`.
 fn DynamicArray<string> sentOf(const ref Schedule s, Phase phase, bool all) {
@@ -1021,6 +1022,18 @@ fn string valueHookKama(const ref Processor hook, const ref Family f, const ref 
     return t + pad + hookCallOf(p: hook, f: f, worldNames: worldNames) + ";\n";
 }
 
+// A blending C's stamp for a write delivered at `step`, for one family, its chunk lent to it: the step's first write keeps
+// the column as its previous sample, as a processor's chunk does (`handOuts`). The chunk is lent because a column copied
+// through the index that reaches it is copied onto the stack first (KY-113), once for each family in one function: 185 KB
+// in a debug build of the worlds fixture, over the 64 KiB a frame may take.
+fn string keepKama(const ref Family f, const ref string path, const ref string column) {
+    string stamp = "c." + stampOf(field: column);
+    string t = "\nfn void " + keepFn(path: path, f: f) + "(ref " + chunkType(f: f) + " c, int64 step) {\n";
+    t = t + "    if (" + stamp + ".movesAt(step: step)) { c." + previousColumn(field: column) + " = c." + column + "; }\n";
+    t = t + "    " + stamp + ".handOut(step: step);\n";
+    return t + "}\n";
+}
+
 fn string deliverKama(const ref DynamicArray<Family> families, const ref Schedule s, const ref ImportSet imports,
                       const ref ImportSet worldNames, const ref string world) {
     string place = imports.nameOf(path: "kyoten::world::Place");
@@ -1033,6 +1046,14 @@ fn string deliverKama(const ref DynamicArray<Family> families, const ref Schedul
         string adder = sumType(path: c);
         bool held = false;
         foreach (const ref Family f in families.iterConst()) { if (!columnOf(f: f, path: c).isEmpty()) { held = true; } }
+        if (s.blends(path: c)) {
+            t = t + "\n// Each family's `" + ty + "` stamped for a write delivered at `step`, its rows kept as their previous sample at the\n";
+            t = t + "// step's first.";
+            foreach (const ref Family f in families.iterConst()) {
+                string column = columnOf(f: f, path: c);
+                if (!column.isEmpty()) { t = t + keepKama(f: f, path: c, column: column); }
+            }
+        }
         if (sums) {
             string adds = imports.nameOf(path: "kyoten::world::Adder");
             bool own = s.sumsByItsOwn(path: c);
@@ -1099,10 +1120,10 @@ fn string deliverKama(const ref DynamicArray<Family> families, const ref Schedul
                 string stamp = chunk + "." + stampOf(field: column);
                 t = t + lead + "if (a.table == ${table}) {\n";
                 if (s.blends(path: c)) {
-                    t = t + "                    if (" + stamp + ".movesAt(step: step)) { " + chunk + "." + previousColumn(field: column)
-                        + " = " + chunk + "." + column + "; }\n";
+                    t = t + "                    " + keepFn(path: c, f: f) + "(c: ref " + chunk + ", step: step);\n";
+                } else {
+                    t = t + "                    " + stamp + ".handOut(step: step);\n";
                 }
-                t = t + "                    " + stamp + ".handOut(step: step);\n";
                 if (sums) {
                     t = t + "                    " + chunk + "." + column + "[i] = adds.add(a: " + chunk + "." + column + "[i], b: "
                         + q + ".valueAt(index: n));\n";
