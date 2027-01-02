@@ -7,7 +7,8 @@
 # repository. A checkout here is whatever was last checked out, so the record says which commit of each CI builds.
 #
 #   tools/siblings.sh check       # warn for each checkout not at the commit recorded, or holding changes; never fails
-#   tools/siblings.sh checkout    # clone each at its commit where it belongs, from $KYOTEN_SIBLINGS_BASE (CI)
+#   tools/siblings.sh checkout    # clone each at its commit where it belongs, from $KYOTEN_SIBLINGS_BASE (CI), each
+#                                 # package overridden with the ones it names, beside it
 #   tools/siblings.sh record      # write each checkout's commit into the record: each clean, and on a remote branch
 #   tools/siblings.sh overrides   # write kama_workspace.local.json, each package checked out overridden with its checkout
 #   tools/siblings.sh overridden  # fail, naming the fix, unless kama_workspace.local.json overrides each package so
@@ -57,6 +58,28 @@ checkout() {
         git -C "$dest" checkout -q --detach FETCH_HEAD
         echo "siblings: $path at $(short "$commit"), from $url"
     done < <(entries)
+    besides
+}
+
+# Each package just checked out builds on the ones it names that were too, through a kama.local.json of its own, which each
+# of them ignores in git. kama reads the workspace's overrides for the projects inside the workspace's folder and not for
+# one beside it (KY-112), so @kama/gpu would look in the registry for a @kama/window not published yet. Only `checkout`
+# writes them, where nothing was: on a machine, what a package's own folder builds on is for whoever works there.
+besides() {
+    local list name path other at over said
+    list="$(packages)"
+    while read -r name path; do
+        over="" said=""
+        while read -r other at; do
+            [ "$other" != "$name" ] && [ "$(dirname "$at")" = "$(dirname "$path")" ] || continue
+            grep -Fq "\"$other\"" "$ROOT/$path/kama.json" || continue
+            over="$over${over:+, }\"$other\": { \"path\": \"../$(basename "$at")\" }"
+            said="$said${said:+ and }$other"
+        done <<< "$list"
+        [ -n "$over" ] || continue
+        printf '{ "overrides": { %s } }\n' "$over" > "$ROOT/$path/kama.local.json"
+        echo "siblings: $path builds on $said beside it"
+    done <<< "$list"
 }
 
 # Each checkout's commit, written in place of the one recorded: only a clean checkout whose commit a remote branch

@@ -577,6 +577,26 @@ sibCase "checkout: each repository is cloned at its commit where it belongs" \
 sibCase "checkout: a path already there is refused, left as it was" \
     "siblings: ../fresh is already there: checkout makes each where nothing is"$'\nexit 1' \
     "$(KYOTEN_SIBLINGS_BASE="$SIB/remote" sibRun checkout)"
+# A package fetched beside another it names builds on it: kama reads the workspace's overrides for the projects inside its
+# folder and not for one beside it (KY-112), which would look for a version not published yet in the registry.
+sibLib() { # repository, its kama.json: a repository of one commit holding it, its commit printed
+    git init -q --bare "$SIB/remote/$1.git"
+    git init -q "$SIB/made-$1"
+    printf '%s\n' "$2" > "$SIB/made-$1/kama.json"
+    git -C "$SIB/made-$1" -c core.safecrlf=false add kama.json
+    git -C "$SIB/made-$1" -c user.name=gate -c user.email=gate@kyoten.invalid commit -q -m "$1"
+    git -C "$SIB/made-$1" push -q "$SIB/remote/$1.git" HEAD:refs/heads/main 2>/dev/null
+    git -C "$SIB/made-$1" rev-parse HEAD
+}
+base="$(sibLib base '{ "name": "@y/base", "version": "0.1.0", "kind": "library" }')"
+over="$(sibLib over '{ "name": "@y/over", "version": "0.1.0", "kind": "library", "dependencies": { "@y/base": { "version": "^0.1.0" } } }')"
+top="$(sibLib top '{ "name": "@y/top", "version": "0.1.0", "kind": "library", "dependencies": { "@y/base": { "version": "^0.1.0" }, "o": { "package": "@y/over", "version": "^0.1.0" } } }')"
+sibRecord "../base base $base
+../over over $over
+../top top $top"
+sibCase "checkout: a package naming others fetched beside it is overridden with them, one naming none left alone" \
+    "siblings: ../base at $(short "$base"), from <sib>/remote/base.git"$'\n'"siblings: ../over at $(short "$over"), from <sib>/remote/over.git"$'\n'"siblings: ../top at $(short "$top"), from <sib>/remote/top.git"$'\n'"siblings: ../over builds on @y/base beside it"$'\n'"siblings: ../top builds on @y/base and @y/over beside it"$'\nexit 0\n''absent'$'\n''{ "overrides": { "@y/base": { "path": "../base" } } }'$'\n''{ "overrides": { "@y/base": { "path": "../base" }, "@y/over": { "path": "../over" } } }' \
+    "$(KYOTEN_SIBLINGS_BASE="$SIB/remote" sibRun checkout; cat "$SIB/base/kama.local.json" 2>/dev/null || echo absent; cat "$SIB/over/kama.local.json" "$SIB/top/kama.local.json" 2>&1)"
 # The workspace's overrides (web-and-native.md § Decided, 2026-12-13): kama_workspace.local.json, beside the root's
 # kama_workspace.json, overrides each package .siblings records with its checkout, so every project the workspace
 # lists builds on it. Two packages checked out, an example game, which is a program and never overridden, and a
