@@ -70,6 +70,9 @@ fn string makeFn(const ref Family f) { return "make_" + f.ident(); }
 // An entity and its children made: a prefab's from a row, a child's from its own prefab value under its parent.
 fn string treeFn(const ref string entity) { return "tree_" + identOf(path: entity); }
 fn string layTreeFn(const ref string entity) { return "layTree_" + identOf(path: entity); }
+// A prefab the start list names, and one a scene places, each laid by a function of its own (`startWorld`).
+fn string startFn(const ref string entity) { return "start_" + identOf(path: entity); }
+fn string placeFn(const ref string entity) { return "place_" + identOf(path: entity); }
 fn string laidType() { return "LaidTrees"; }
 fn string laidRows(const ref Family f) { return "rows_" + f.ident(); }
 
@@ -571,6 +574,7 @@ fn bool loaderImports(ref ImportSet names, const ref string game, const ref Dyna
     names.declare(name: "startWorld");
     names.declare(name: "refusedAtLoad");
     names.declare(name: "run");
+    names.declare(name: "loadWorld");
     bool anyMade = false;
     foreach (string w in worldFields) {
         if (!s.madeBefore(path: w)) { continue; }
@@ -644,6 +648,8 @@ fn bool loaderImports(ref ImportSet names, const ref string game, const ref Dyna
     names.add(path: "kyoten::content::PlayerClaims");
     foreach (const ref string e in rootsIn(families: families, entities: entities).iterConst()) {
         names.declare(name: layTreeFn(entity: e));
+        names.declare(name: startFn(entity: e));
+        names.declare(name: placeFn(entity: e));
     }
     if (families.length() > 0) {
         names.add(path: "kyoten::content::Placement");
@@ -1495,9 +1501,12 @@ fn string loaderLaid(const ref ImportSet names, const ref string game, const ref
         t = t + "    " + arrayOf + "<" + ty + "> " + laidRows(f: f) + " = " + arrayOf + ".empty();\n";
     }
     t = t + "\n";
-    foreach (const ref string e in roots.iterConst()) { t = t + "    friend " + layTreeFn(entity: e) + "[" + fields + "];\n"; }
+    foreach (const ref string e in roots.iterConst()) {
+        t = t + "    friend " + layTreeFn(entity: e) + "[" + fields + "];\n";
+        t = t + "    friend " + startFn(entity: e) + "[prefabs];\n";
+        t = t + "    friend " + placeFn(entity: e) + "[prefabs];\n";
+    }
     t = t + "    friend makeTree[" + fields + "];\n";
-    t = t + "    friend startWorld[prefabs];\n";
     t = t + "\n";
     if (places) {
         t = t + "    public ctor of(Prefabs prefabs, PlacedParts parts) {\n";
@@ -1612,6 +1621,9 @@ fn string loaderStartWorld(const ref ImportSet names, const ref string game, con
                            const ref Index idx, const ref SortedMap<string, string> worldFields, const ref Schedule s,
                            bool anyMade, bool holdsAssets, bool places) {
     string t = "";
+    // Each prefab's start and placement in a function of its own: with its row in `startWorld` itself, that frame grew by
+    // two rows a prefab, past the 64 KiB a debug frame may take on macOS with 57 families (KYR-107).
+    string each = "// Each prefab the start list names, and each a scene places, its row laid and its tree's handles reserved.\n";
     // The world as the content starts it.
     t = t + "// The world as the content starts it (rendering.md § Decided, 2026-12-04): the world record laid over each world\n";
     if (anyMade) {
@@ -1646,18 +1658,24 @@ fn string loaderStartWorld(const ref ImportSet names, const ref string game, con
     t = t + "    string startFile = content.startFile();\n";
     t = t + "    foreach (const ref string s in starting.iterConst()) {\n";
     t = t + "        string what = \"`\" + s + \"` in `app.start`\";\n";
+    string taken = "ref GameWorld world, ref " + laidType() + " laid, const ref Content content, ";
+    string assetsTaken = holdsAssets ? ", const ref AssetTable assets" : "";
+    string handed = holdsAssets ? ", assets: assets" : "";
+    bool layers = namesLayers(families: families, idx: idx, placed: true);
+    string matrixTaken = layers ? "const ref " + names.nameOf(path: "kyoten::physics::CollisionMatrix") + " matrix, " : "";
+    string matrixGiven = layers ? "matrix: matrix, " : "";
     string chain = "        ";
     foreach (const ref Family f in families.iterConst()) {
         if (f.linked()) { continue; }
         string idTy = names.nameOf(path: game + "::generated::" + typeCase(s: f.ident()) + "PrefabId");
         foreach (const ref string m in f.members().iterConst()) {
-            t = t + chain + "if (s == " + literal(s: m) + ") {\n";
-            t = t + "            " + names.nameOf(path: game + "::generated::" + typeCase(s: f.ident()) + "Prefab") + " row = laid.prefabs."
+            t = t + chain + "if (s == " + literal(s: m) + ") { " + startFn(entity: m) + "(world: world, laid: laid, content: content, s: s, what: what, file: startFile" + handed + "); }\n";
+            each = each + "fn void " + startFn(entity: m) + "(" + taken + "const ref string s, const ref string what, const ref string file" + assetsTaken + ") {\n";
+            each = each + "    " + names.nameOf(path: game + "::generated::" + typeCase(s: f.ident()) + "Prefab") + " row = laid.prefabs."
                 + f.ident() + "(id: " + idTy + "." + identOf(path: m) + "());\n";
-            t = t + "            " + layTreeFn(entity: m) + "(world: world, laid: laid, row: row, " + (places && isPlacedModel(prefab: m) ? "placing: s, " : "")
-                + "appears: content.appearsOf(prefab: s), what: what, file: startFile"
-                + (holdsAssets ? ", assets: assets" : "") + ");\n";
-            t = t + "        }\n";
+            each = each + "    " + layTreeFn(entity: m) + "(world: world, laid: laid, row: row, " + (places && isPlacedModel(prefab: m) ? "placing: s, " : "")
+                + "appears: content.appearsOf(prefab: s), what: what, file: file" + handed + ");\n";
+            each = each + "}\n\n";
             chain = "        else ";
         }
     }
@@ -1672,16 +1690,17 @@ fn string loaderStartWorld(const ref ImportSet names, const ref string game, con
         string ty = names.nameOf(path: game + "::generated::" + typeCase(s: f.ident()) + "Prefab");
         string idTy = names.nameOf(path: game + "::generated::" + typeCase(s: f.ident()) + "PrefabId");
         foreach (const ref string m in f.members().iterConst()) {
-            t = t + chain + "if (p.prefab() == " + literal(s: m) + ") {\n";
-            string content = laysFromContent(f: f, idx: idx, s: s) ? "content: content, " : "";
+            t = t + chain + "if (p.prefab() == " + literal(s: m) + ") { " + placeFn(entity: m) + "(world: world, laid: laid, content: content, p: p, " + matrixGiven
+                + "what: what" + handed + ", no: no); }\n";
+            string fromContent = laysFromContent(f: f, idx: idx, s: s) ? "content: content, " : "";
             string matrixArg = holdsCollisionLayer(f: f, idx: idx) ? "matrix: matrix, " : "";
             string assetsArg = heldAssets(f: f, idx: idx, s: s) ? "assets: assets, " : "";
-            t = t + "            " + ty + " row = " + layFn(f: f) + "(start: laid.prefabs." + f.ident() + "(id: " + idTy + "." + identOf(path: m)
-                + "()), p: p, " + content + matrixArg + assetsArg + "no: no);\n";
-            t = t + "            " + layTreeFn(entity: m) + "(world: world, laid: laid, row: row, " + (places && isPlacedModel(prefab: m) ? "placing: p.tree(), " : "")
-                + "appears: content.placedAppears(placement: p), what: what, file: p.file()"
-                + (holdsAssets ? ", assets: assets" : "") + ");\n";
-            t = t + "        }\n";
+            each = each + "fn void " + placeFn(entity: m) + "(" + taken + "const ref Placement p, " + matrixTaken + "const ref string what" + assetsTaken + ", ref LoadRefusals no) {\n";
+            each = each + "    " + ty + " row = " + layFn(f: f) + "(start: laid.prefabs." + f.ident() + "(id: " + idTy + "." + identOf(path: m)
+                + "()), p: p, " + fromContent + matrixArg + assetsArg + "no: no);\n";
+            each = each + "    " + layTreeFn(entity: m) + "(world: world, laid: laid, row: row, " + (places && isPlacedModel(prefab: m) ? "placing: p.tree(), " : "")
+                + "appears: content.placedAppears(placement: p), what: what, file: p.file()" + handed + ");\n";
+            each = each + "}\n\n";
             chain = "        else ";
         }
     }
@@ -1701,7 +1720,8 @@ fn string loaderStartWorld(const ref ImportSet names, const ref string game, con
     t = t + "    if (no.any()) { return Result::Err(error: give no); }\n";
     t = t + "    return Result::Ok(value: made);\n";
     t = t + "}\n\n";
-    return t;
+    if (chain == "        ") { return t; }
+    return each + t;
 }
 
 // Whether the game reads a kind that holds pictures, which its platform then decodes.
@@ -1755,50 +1775,69 @@ fn string loaderRun(const ref ImportSet names, const ref string game, const ref 
         t = t + "    Result<" + sounds + ", LoadRefusals> sounded = openSounds(content: content, assets: assets);\n";
         t = t + "    " + sounds + " sounds = match (give sounded) { case Ok(value: g): give g; case Err(error: e): { refusedAtLoad(no: e); return 1; } };\n";
     }
+    // The world, loaded by a function of its own: its frame grows with the game's prefabs, and `run`'s holds the input's,
+    // the sounds' and the loop's, which together passed the 64 KiB a debug frame may take (KYR-107).
+    string taken = "ref Content content";
+    string given = "content: content";
+    if (holdsAssets) {
+        taken = taken + ", AssetTable assets, ref OpenPlatform platform, const ref LayerStack stack, const ref RunOptions options";
+        given = given + ", assets: give assets, platform: platform, stack: stack, options: options";
+    }
+    if (s.namesSounds()) {
+        taken = taken + ", const ref " + names.nameOf(path: "kyoten::audio::GameSounds") + " sounds";
+        given = given + ", sounds: sounds";
+    }
+    t = t + "    Optional<Owned<GameWorld>> loadedWorld = loadWorld(" + given + ");\n";
+    t = t + "    Owned<GameWorld> world = match (give loadedWorld) { case Some(value: w): give w; case None: { return 1; } };\n";
+    string l = "\n// The world as the game starts: its prefabs loaded, each world component made before it, and the first scene placed.\n";
+    l = l + "// None when its content is refused, each refusal printed.\n";
+    l = l + "fn Optional<Owned<GameWorld>> loadWorld(" + taken + ") {\n";
     if (places) {
         // Before the prefabs, since a part's file gives it components and its records are laid over them.
-        t = t + "    // The models placed whole held to their files' parts, as the build held them, and the parts no record names\n";
-        t = t + "    // (components § Decided, 2026-12-19, question 1).\n";
-        t = t + "    LoadRefusals unplaced = LoadRefusals.make();\n";
-        t = t + "    PlacedParts parts = content.placeModels(files: assets, no: unplaced);\n";
-        t = t + "    content.checkPlaces(parts: parts, built: partHangers(), no: unplaced);\n";
-        t = t + "    if (unplaced.any()) { refusedAtLoad(no: unplaced); return 1; }\n";
+        l = l + "    // The models placed whole held to their files' parts, as the build held them, and the parts no record names\n";
+        l = l + "    // (components § Decided, 2026-12-19, question 1).\n";
+        l = l + "    LoadRefusals unplaced = LoadRefusals.make();\n";
+        l = l + "    PlacedParts parts = content.placeModels(files: assets, no: unplaced);\n";
+        l = l + "    content.checkPlaces(parts: parts, built: partHangers(), no: unplaced);\n";
+        l = l + "    if (unplaced.any()) { refusedAtLoad(no: unplaced); return Optional::None; }\n";
     }
-    t = t + "    Result<Prefabs, LoadRefusals> loaded = loadPrefabs(content: content" + handedAssets + ");\n";
-    t = t + "    Prefabs prefabs = match (give loaded) { case Ok(value: p): give p; case Err(error: e): { refusedAtLoad(no: e); return 1; } };\n";
+    l = l + "    Result<Prefabs, LoadRefusals> loaded = loadPrefabs(content: content" + handedAssets + ");\n";
+    l = l + "    Prefabs prefabs = match (give loaded) { case Ok(value: p): give p; case Err(error: e): { refusedAtLoad(no: e); return Optional::None; } };\n";
     // Each world component made before the world, then handed to it (physics.md § Decided, 2026-12-06, question 11).
     string handed = "";
     if (anyMade) {
-        t = t + "    LoadRefusals early = LoadRefusals.make();\n";
+        l = l + "    LoadRefusals early = LoadRefusals.make();\n";
         foreach (string w in worldFields) {
             if (!s.madeBefore(path: w)) { continue; }
             string field = copy worldFields.getRef(key: w);
-            t = t + "    Optional<" + worldTypeIn(names: names, s: s, path: w) + "> " + madeLocal(field: field) + " = "
+            l = l + "    Optional<" + worldTypeIn(names: names, s: s, path: w) + "> " + madeLocal(field: field) + " = "
                 + makeWorldFn(field: field) + "(content: content, no: early);\n";
         }
-        t = t + "    if (early.any()) { refusedAtLoad(no: early); return 1; }\n";
+        l = l + "    if (early.any()) { refusedAtLoad(no: early); return Optional::None; }\n";
         foreach (string w in worldFields) {
             if (!s.madeBefore(path: w)) { continue; }
             string field = copy worldFields.getRef(key: w);
-            t = t + "    " + worldTypeIn(names: names, s: s, path: w) + " " + startParam(field: field) + " = match (give " + madeLocal(field: field)
-                + ") { case Some(value: v): give v; case None: { return 1; } };\n";
+            l = l + "    " + worldTypeIn(names: names, s: s, path: w) + " " + startParam(field: field) + " = match (give " + madeLocal(field: field)
+                + ") { case Some(value: v): give v; case None: { return Optional::None; } };\n";
             handed = handed + ", " + startParam(field: field) + ": give " + startParam(field: field);
         }
     }
     if (s.namesSounds()) { handed = ", soundFiles: sounds.files()" + handed; }
-    t = t + "    Owned<GameWorld> world = new GameWorld.make(zoneSize: content.zoneSize()" + handed + ");\n";
-    t = t + "    Result<isize, LoadRefusals> placed = startWorld(world: world, prefabs: give prefabs, " + (places ? "parts: give parts, " : "") + "content: content" + handedAssets + ");\n";
-    t = t + "    match (give placed) { case Ok(value: n): { } case Err(error: e): { refusedAtLoad(no: e); return 1; } };\n";
+    l = l + "    Owned<GameWorld> world = new GameWorld.make(zoneSize: content.zoneSize()" + handed + ");\n";
+    l = l + "    Result<isize, LoadRefusals> placed = startWorld(world: world, prefabs: give prefabs, " + (places ? "parts: give parts, " : "") + "content: content" + handedAssets + ");\n";
+    l = l + "    match (give placed) { case Ok(value: n): { } case Err(error: e): { refusedAtLoad(no: e); return Optional::None; } };\n";
     if (holdsAssets) {
-        t = t + "    world.keepTable(assets: give assets);\n";
-        t = t + "    // How the platform reads each file the loop asks it for: through the source holding it, off the main thread, or on\n";
-        t = t + "    // the web fetched from the asset host, the run's `--asset-host` else the records', and tried again as the records'\n";
-        t = t + "    // `app.assetRetry` says. The loop asks for the start's files first, and runs no step until each has arrived\n";
-        t = t + "    // (content-delivery-tool.md § Decided, 2026-12-20, questions 22, 23 and 25, 2026-12-21, question 31, and\n";
-        t = t + "    // 2026-12-27, question 52).\n";
-        t = t + "    platform.readThrough(readers: stack.readers(), reads: world.reads(), assetHost: options.assetHostOr(records: content.assetHost()),\n";
-        t = t + "                         tries: content.assetTries(), apart: content.assetTriesApart());\n";
+        l = l + "    world.keepTable(assets: give assets);\n";
+        l = l + "    // How the platform reads each file the loop asks it for: through the source holding it, off the main thread, or on\n";
+        l = l + "    // the web fetched from the asset host, the run's `--asset-host` else the records', and tried again as the records'\n";
+        l = l + "    // `app.assetRetry` says. The loop asks for the start's files first, and runs no step until each has arrived\n";
+        l = l + "    // (content-delivery-tool.md § Decided, 2026-12-20, questions 22, 23 and 25, 2026-12-21, question 31, and\n";
+        l = l + "    // 2026-12-27, question 52).\n";
+        l = l + "    platform.readThrough(readers: stack.readers(), reads: world.reads(), assetHost: options.assetHostOr(records: content.assetHost()),\n";
+        l = l + "                         tries: content.assetTries(), apart: content.assetTriesApart());\n";
     }
+    l = l + "    return Optional::Some(value: give world);\n";
+    l = l + "}\n";
     if (readsPictures(s: s)) {
         t = t + "    // The pictures of what it draws, decoded as each is first drawn, on the game's background threads (rendering.md\n";
         t = t + "    // § Decided, 2026-12-30, question 61).\n";
@@ -1829,5 +1868,5 @@ fn string loaderRun(const ref ImportSet names, const ref string game, const ref 
     t = t + "    return play(world: give world, platform: give platform, input: give input, player: " + player + ",\n";
     t = t + "                options: give options, hz: GameWorld::baseHz, title: give title, width: width, height: height);\n";
     t = t + "}\n";
-    return t;
+    return t + l;
 }

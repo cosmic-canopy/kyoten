@@ -67,6 +67,15 @@ unsafe fn void drawnTests(ref Tally t, ref Setup s) {
     check(t: t, name: "drawn: the generated run makes its world with the first scene's zone size, from the content",
           ok: loader.contains(substring: "Owned<GameWorld> world = new GameWorld.make(zoneSize: content.zoneSize());"),
           why: "worlds.generated.kama: " + loader);
+    // The guard of 64 KiB a debug frame is off on Windows, and `run` passed it on macOS with a few dozen prefabs.
+    check(t: t, name: "drawn: the world is loaded by a function of its own, so `run`'s frame does not grow with the game's prefabs",
+          ok: loader.contains(substring: "fn Optional<Owned<GameWorld>> loadWorld(ref Content content")
+              && loader.contains(substring: "    Optional<Owned<GameWorld>> loadedWorld = loadWorld(content: content"),
+          why: "worlds.generated.kama: " + loader);
+    check(t: t, name: "drawn: each prefab is started and placed by a function of its own, so `startWorld`'s frame holds no row of each",
+          ok: loader.contains(substring: "if (s == \"crane\") { start_crane(world: world,") && loader.contains(substring: "fn void start_crane(ref GameWorld world,")
+              && loader.contains(substring: "if (p.prefab() == \"crane\") { place_crane(world: world,") && loader.contains(substring: "fn void place_crane(ref GameWorld world,"),
+          why: "worlds.generated.kama: " + loader);
     string tables = read(path: s.fixture(at: "worlds/src/worlds.tables.generated.kama"));
     check(t: t, name: "drawn: each chunk keeps its rows as of the last list",
           ok: tables.contains(substring: "public int32 listed_rows = 0;"), why: "worlds.tables.generated.kama: " + tables);
