@@ -1,6 +1,6 @@
 # kyotenengine.com: the website, its subdomains, provisioning and deployment
 
-**Status:** draft, deferred past the first slice to KYR-39. These are questions, not decisions.
+**Status:** under way since 2027-01-02 (KYR-39). Questions 1 and 3 are decided below, and the rest are questions.
 
 ## What the vision asks
 
@@ -59,3 +59,9 @@ Everything below is in the kama repo, and works today:
 - **2026-11-01, the owner: deferred past the first slice** when the spike was narrowed
   ([../SPIKE.md](../SPIKE.md#narrowed-2026-11-01)). It is taken up with KYR-39. Question 7, a landing page before
   there is an engine, can be pulled forward whenever the owner wants, since nothing in the engine waits on it.
+- **2027-01-02, the owner: it starts now, set up as kama's is** ("ya we would set it up like we did for kama I would
+  think"), by the Mac Mini, beside KYR-30 and KYR-16's HUD.
+  - **Question 1, the same stack:** Cloudflare Pages and DNS declared in OpenTofu, deployed from GitHub Actions. The
+    domain's DNS is on Cloudflare already, and it has no site yet.
+  - **Question 3, in this repository,** built from `docs/`, so the docs and the site cannot drift.
+  - **The marketplace is not part of it:** it is being built on another machine.
