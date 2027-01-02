@@ -443,6 +443,21 @@ stay outside the spike, with their roadmap rows.
     screen, the Steam Deck's among them, is not measured.
   - **The cube's last frame there is measured against WARP's golden:** FLIP's mean is 0.00096 on the 4090 and 0.0023 on
     lavapipe (Mesa 25.2.8), under the limit of 0.005, with no pixel above 0.1, the same in debug and release.
+- **2027-01-01, built: a surface on a macOS window** (GPU-11's macOS half, on WIN-12's Cocoa handle; `@kama/gpu` 0.1.4,
+  its SPEC and AGENTS.gpu.md item 26). WebGPU draws on a Mac into a `CAMetalLayer`, a drawing layer the package puts on the
+  window's view. What a Mac's window does that the others' do not was measured first, by a C program on wgpu-native
+  v29.0.1.1:
+  - **A resize is never reported:** the frames keep their old size, stretched over the window, until the program configures
+    the surface again. So a program compares the window's size with the one it configured at, which the renderer does.
+  - **Hidden, minimised, wholly covered, or with the session locked, it answers `Occluded`,** and a frame is skipped. So a
+    check that draws in a window needs a Mac that is not locked, and fails saying so.
+  - **The layer is told its colours are sRGB's,** which wgpu leaves undone and Godot and SDL do themselves, so that a screen
+    wider than sRGB shows a game as a browser does. This Mac's screen is sRGB's own, so a wider one is still to be seen.
+  - **The cube's last frame there is measured against WARP's golden:** FLIP's mean is 0.0001 on an Apple M4, under the limit
+    of 0.005, with no pixel above 0.1, in a window at a scale of 1. A screen at a scale of 2 draws the cube at twice the
+    size, which that golden is not, so a Mac with one needs another to be held to.
+  - **Gamepads on a Mac wait for kama** (KAMA_GAPS KY-114): SDL's Objective-C needs automatic reference counting and GLFW's
+    cannot have it, and a build gives every Objective-C file the same flags.
 - **2027-01-01, the owner, on both of the surface's questions: "I'll take both of your recs."**
   1. **On Linux the cube is held to WARP's golden by FLIP,** on a GPU and on lavapipe alike, as a GPU's is on Windows.
      Rejected: a golden of lavapipe's, byte for byte, which rendering.md had planned (§ Decided, GFX-1's part 1, question

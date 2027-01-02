@@ -1562,13 +1562,13 @@ laid out c5:
   0.1.3 and 0.3.0 publish as they were tested. The owner cuts a kama release once its CI is green; the Mac then publishes
   window, image, jolt and audio, then gpu and imagediff, then graphics; and kyoten's pin moves last. This is the answer
   to the Linux box's Next, item 2. **What is left, in order:**
-  0. **Ready to read and audit on any machine now:** window `3537978`, image `27bcd00`, jolt `b47ab17` and audio `4252515`, each
+  0. **Ready to read and audit on any machine now:** window `2cb8e0c`, image `27bcd00`, jolt `b47ab17` and audio `4252515`, each
      its `main`; and gpu `649abec`, imagediff `5ab7f45` and graphics `9124389`, each on its branch `const-rules`, which runs no CI,
      since their `main` can be green only once the packages they name are published. To build one of those three, clone the
      packages it names beside it, and put a `kama.local.json` beside each of its manifests that names an `@kama` package,
      overriding it with its checkout. It takes kama at 0.9.1523 or later. A fix is a commit on that branch.
   1. **A kama release, which is the owner's to ask for:** CI on `8a1c5f7e` is green on every leg, macOS's among them (run 53223082510).
-     kama's session expects the release to be 0.10.0 (`13895f30`), which every package's `>=0.9.1523` takes and which changes nothing of
+     It is tagged since 2027-01-02, v0.10.0 (`13895f30`), which every package's `>=0.9.1523` takes and which changes nothing of
      the language or the manifest since 0.9.1523, by its account. It holds no fix of KY-110 to KY-113, which are in 0.10.13, 0.10.5,
      0.10.14 and 0.10.12, local on the Windows box and not pushed: the port works around each, so the release need not wait for them, and
      the workarounds stay. Once it is tagged, the compiler is built again at the tag, and each check is run again.
@@ -1581,9 +1581,10 @@ laid out c5:
   4. **Published from the Mac once the release is out:** window, image, jolt and audio, at the commits above. Then gpu and
      imagediff: their `kama.local.json` files removed (on the Windows box, `.scratch/s114/local-real.py <repo> off`), their locks
      made on the published versions, `const-rules` merged into `main` and pushed, published. Then graphics, the same way.
-     **Then Linux's surface,** the branch `gpu-11-linux` of each (§ The Linux box): kama-gpu's merged and published as 0.1.4, then
-     kama-graphics', whose tests ask for it. **Then the ambient light,** kama-graphics' branch `gfx-30`, off its `gpu-11-linux`
-     (§ The Linux box). **Just before it merges, two machines each redraw pictures on that branch,** look at each and push them
+     **Then the surfaces on Linux and macOS,** the branch `gpu-11-mac` of each, which holds its `gpu-11-linux` whole (§ The
+     Linux box, and the Mac's second session of 2027-01-01): kama-gpu's merged and published as 0.1.4, then kama-graphics', whose
+     tests ask for it. **Then the ambient light,** kama-graphics' branch `gfx-30`, off its `gpu-11-linux` (§ The Linux box).
+     **Just before it merges, two machines each redraw pictures on that branch,** look at each and push them
      to it, which the Linux box cannot do (the owner, 2027-01-01, "Windows box and Mac"):
      - **the Windows box: `tools/update-goldens.sh`,** for WARP's `light-ambient`, `light-units`, `material-standard`,
        `material-unlit`, `exposure` and `nodes-override`, and the cube's `warp.png`. No other may move. kyoten's rendering.md
@@ -1599,9 +1600,8 @@ laid out c5:
      115th session ended. It has the mends and the records, fps's on its own branch `const-rules` (`21280c5`), which
      `.siblings` names. Once the release is out, the branch moves to its tag, `.siblings` to each package's `main` and fps's,
      `@kama/image` leaves it, and the branch is merged into `main`, fps's first.
-- **For the Mac, once it has published:** native windows on macOS, which the owner gave it on 2027-01-01 ("mac does mac";
-  target-platforms.md § Decided, that day's entry): WIN-12's Cocoa handle, GPU-11's `CAMetalLayer` surface on it, and pads
-  through SDL3. Claim each row by its half; the Linux box takes Linux's. GPU-11 waits for kama-gpu's GPU-23.
+- **For the Mac:** native windows on macOS, which the owner gave it on 2027-01-01 ("mac does mac"; target-platforms.md
+  § Decided, that day's entry): the handle and the surface are built, and pads wait for kama (KAMA_GAPS KY-114).
 - **CI on the 113th session's push** (`f6cd906`) is green on every leg (run 53101282423).
 - **Then creating and destroying entities,** written by the 115th session and to be proven (KYR-105; components.md § Decided,
   2027-01-01): `ref Create<P>` and `ref Destroy`, refused on `main` as not built yet. It needs no release, and runs on the scratch copy
@@ -3434,6 +3434,40 @@ commits arrived during it (below). kama's range since the pin is 20 commits to 0
   parallel on each runner, scheduled from CI's per-group times; `--only <group>:<fixture>` runs one fixture's function;
   a case needing only the generator's verdict asks `kyoten check`; and a mutation runs on the fixture of the case it
   proves, after the push. KYR-13's row has the order.
+
+**The Mac's session of 2027-01-01, its second** (native windows on macOS: `@kama/window`'s WIN-12 and `@kama/gpu`'s GPU-11, their
+macOS halves; the owner's plan approved). **A game opens its own window on a Mac.**
+- **kama's v0.10.0 is tagged** (`13895f30`, 2027-01-02), **and the four packages are on their way out from here,** by the owner's
+  answer: each tested on it and published if all pass, without asking again. Window 0.1.1 (`8cfddb6`), image 0.1.5 (`1307159`)
+  and jolt 0.1.5 (`6250195`) passed their whole gates on it, and wait for their CI and for kama's release page; audio 0.2.0's
+  gate was running as this was written. Each `.kama-version` is at the tag, and each manifest's minimum stays 0.9.1523, which
+  passes too, so a machine still on it builds them. `@kama/gpu`, `@kama/imagediff` and `@kama/graphics` are asked about first.
+- **`@kama/window`'s handle** (`85b7f93`, `2cb8e0c`, on `main`; its AGENTS.window.md item 15): a macOS window answers its
+  `NSWindow`, and the cases that send a window the system's own events run there, 313 where 264 ran. CI is green on every leg.
+  - *Found on the way, and mended in the package:* text committed with half an emoji in it stopped the program for good, in
+    GLFW's own loop. A report for GLFW is drafted and not posted, `.scratch/glfw/insert-text-surrogate.md`, its repro beside it.
+- **`@kama/gpu`'s surface** (`9664dcf`, `aa9e4f6`, its item 26) **and `@kama/graphics`' window cases and cube** (`8a68ffc`), each
+  on a branch `gpu-11-mac`. **The base changed from the plan's `const-rules` to the Linux box's `gpu-11-linux`,** which had
+  been pushed by then and changes the same lines: each branch holds both halves, so it is the one to merge. What was
+  measured is target-platforms.md § Decided, that day's entry. 530 cases of `@kama/gpu` natively where 486 ran, and 2,254 of
+  `@kama/graphics`, debug and release, each package's whole gate passed, and 14 of 14 mutations caught.
+  - *The web pays nothing for either system's surface.* The first draft cost the cube 128 B, by two arguments more in every
+    system's configure; the call is in macOS's code alone now.
+  - *A covered window failed the cube's run by chance:* macOS gives a window wholly under another no frame, and the run took
+    that for a fault. Such a render is not counted now, and 30 s of them end the run, saying why.
+- **The hello cube and the FPS demo draw in a window on this Mac,** from kyoten's `const-rules` in a worktree beside it
+  (`../kyoten-mac`): each one's last frame is the windowless run's to the byte, and both hold 60 frames a second. Nothing of it
+  is merged. Played by hand, with a mouse and a keyboard, is the owner's, and had not been done as this was written.
+- **Gamepads on a Mac wait for kama** (KAMA_GAPS KY-114): SDL's Objective-C needs automatic reference counting, GLFW's
+  cannot have it, and a build gives every Objective-C file the same flags.
+- **The screen locked itself mid-session,** and a locked Mac shows no window, so `@kama/gpu`'s and `@kama/graphics`' gates need
+  one that is not (AGENTS.kyoten.md § Build, On macOS). An example's run of `--frames` waited for ever on it, and now ends.
+- **The next session starts here:**
+  - *Publishing, as above,* what of it is left: each package's index at registry.kama-lang.org says what is out. `@kama/audio`'s
+    open KAUD repros answer on 0.10.0 as they did on 0.9.1523.
+  - *Then `gpu-11-mac` of each package,* as § Next's item 4 has it, asked about first.
+  - *Then pads,* once kama answers KY-114: `tools/vendor-sdl.sh` in kama-window gains a macOS half, its GameController driver on.
+  - *`@kama/audio`'s own Next* is as the session before left it.
 
 **The Mac's session of 2027-01-01** (`@kama/audio`: what kama 0.9.1523 costs it, then its AUD-30, step 7g, several listeners and
 sounds fixed to the head; the owner's plan approved, and two questions answered). **Two players are heard on one pair of speakers.**

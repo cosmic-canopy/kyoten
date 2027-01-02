@@ -102,6 +102,9 @@ or rebuilt from here.
     none since `@kama/window` vendors GLFW (its WIN-14, kama-window `28bd396`, in `.siblings` since 2026-12-12).
   - **`@kama/gpu` natively needs wgpu-native for macOS:** `KAMA_WGPU_DIR=$PWD/third_party/wgpu/Darwin-arm64
     WGPU_NATIVE_VERSION=v29.0.1.1 <kama clone>/tools/fetch-webgpu.sh` from `../kama-gpu`.
+  - **The screen unlocked, for `@kama/gpu`'s and `@kama/graphics`' gates** (since their surface on macOS, 2027-01-01): macOS
+    shows no window of a locked session, so none gives a frame, and their window cases fail, saying so. This Mac locks after
+    ten minutes with no input. `KAMA_WINDOW_NO_DISPLAY=1` leaves those cases out. kyoten's gate opens no window.
   - **The pinned browsers** are the same versions, mac-arm64 builds, in `~/browsers` (its `README.md`). Safari has no
     headless mode, so a Safari run waits for the owner.
 - **On Linux** (the Linux box: an Ubuntu 24.04 VM on Fedora Silverblue, an RTX 4090 passed through on NVIDIA's 590.48.01,
