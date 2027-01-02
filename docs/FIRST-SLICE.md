@@ -1588,15 +1588,18 @@ laid out c5:
      (2027-01-02: "I can do it all from the registry project"). CI is green on Linux, Windows and macOS on `0710112`, which
      differs from it in its changelog's date and two lines of docs alone; sfx's web code, 148 and 171 B over its records on
      0.10.0, is recorded with the reason. Nothing of kyoten's names 0.2.0 but by its override until the registry serves it.
-     **Then the surfaces on Linux and macOS,** the branch `gpu-11-mac` of each, which holds its `gpu-11-linux` whole (§ The
-     Linux box, and the Mac's second session of 2027-01-01): kama-gpu's merged and published as 0.1.4, then kama-graphics', whose
-     tests ask for it. **Then the ambient light and the node helpers,** kama-graphics' branch `gfx-30`, which holds its
-     `gpu-11-mac` and 0.3.0's `main` whole (§ The Linux box). **It publishes as 0.4.0,** since `add` is no longer called on a
-     `ref Group` and `NodePart.add` is gone.
-     **Before kama's next release after 0.10.0, `@kama/gpu` must change:** 0.1.3 as published does not build on 0.10.20 or
-     later, and its `>=0.9.1523` lets such a kama take it. The fix is small and tried (§ The Linux box, GFX-30's second
-     part), and 0.1.4 is the version to carry it.
-     **Just before it merges, two machines each redraw pictures on that branch,** look at each and push them
+     **Then the surfaces on Linux and macOS** (§ The Linux box, and the Mac's second session of 2027-01-01). **kama-gpu's are
+     on its `main`,** rebased there on 2027-01-02 (`9a4b474`) with a fix for kama's next release, as 0.1.4: once its CI is
+     green the owner publishes it. Then kama-graphics', its branch `gpu-11-mac`, whose tests ask for 0.1.4. **Then the
+     ambient light and the node helpers,** kama-graphics' branch `gfx-30`, which holds its `gpu-11-mac` and 0.3.0's `main`
+     whole (§ The Linux box). **It publishes as 0.4.0,** since `add` is no longer called on a `ref Group` and `NodePart.add`
+     is gone.
+     **`@kama/gpu` 0.1.4 is published before kama's next release after 0.10.0:** 0.1.3 does not build on 0.10.20 or later, and
+     its `>=0.9.1523` lets such a kama take it. **It is the only package that needs a fix for that release,** as kama stood at
+     0.10.26 on 2027-01-02: each of the other six, as published (audio as it is ready), checks, builds its tests natively and for
+     the web, and passes them natively there, `@kama/graphics` 0.3.0 on gpu 0.1.4. One case of graphics' turns red on it, which
+     holds that a window off Win32 has no surface, and its own surface commits turn that case.
+     **Just before `gfx-30` merges, two machines each redraw pictures on that branch,** look at each and push them
      to it, which the Linux box cannot do (the owner, 2027-01-01, "Windows box and Mac"):
      - **the Windows box: `tools/update-goldens.sh`,** for WARP's `light-ambient`, `light-units`, `material-standard`,
        `material-unlit`, `exposure` and `nodes-override`, and the cube's `warp.png`. No other may move. kyoten's rendering.md
@@ -9441,12 +9444,17 @@ commit:
     does either today.
   - **No picture moved,** so it waits for no machine but those its first part waits for.
   - **KY-115 and KY-116 are filed from it,** and KY-58 and KY-14 brought up to date.
-  - **Found on the way: `@kama/gpu` does not build on kama 0.10.20 or later,** and with it no package that draws. kama's KR-817
+  - **Found on the way: `@kama/gpu` did not build on kama 0.10.20 or later,** and with it no package that draws. kama's KR-817
     says no function is null, and refuses `@generate(zero)` on the ten records of `webgpu.gen.kama` that hold a callback.
-    **The fix is small and tried:** each such field an `Optional<…Callback>`, which `tools/wgpugen` would write. With it
-    `@kama/gpu` checks on 0.9.1523 and on 0.10.23, and `@kama/graphics`' tests pass natively on 0.10.23, debug and release
-    (`.scratch/gfx30b/gpu-opt`). Its `"kama": ">=0.9.1523"` lets such a kama take it, so it is fixed in a version
-    published before kama's next release after 0.10.0, 0.1.4 if it can. Unclaimed.
+    **Fixed the same day,** at the owner's word, on kama-gpu's `main` (`9a4b474`), its branch `gpu-11-mac` rebased under it:
+    - each such field is an opaque pointer, as the generator already writes a `WGPUProc…`. That is a stopgap, and its GPU-24
+      makes each an `Optional` of its function once every manifest asks for 0.10.20;
+    - **the fix first written here as "small and tried" was wrong.** It was that `Optional`, which before 0.10.20 is 16 bytes
+      where C's field is 8, so kama refuses the build on 0.9.1523 and on the released 0.10.0. It had been checked there and
+      built on 0.10.23 alone, and a check never reaches the C compiler;
+    - its whole gate passes on 0.10.0 and on 0.10.26: 561 cases on the 4090 with its windows, debug and release, and its page
+      and both examples in each pinned browser. `.scratch/gpu14/gate.sh native|web K10|K26` runs each half, and `sweep.sh
+      <package> K26` holds another package to 0.10.26.
   - **To run again here:** `.scratch/gfx30b/ck.sh` checks the library and its tests, `K=` another compiler; `r188/run.mjs` and
     `r188/extras.mjs` print r188's own numbers; `cost/old` and `cost/new` time 10,000 nodes before and after.
 - **Next here,** each the owner's first where it is a decision:

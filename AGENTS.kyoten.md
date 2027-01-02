@@ -263,6 +263,9 @@ browser each package's `tools/browsers.mjs` names (`KAMA_BROWSER` names one), as
 - **Code from the owner's games needs no credit line.** FFD, the-mallow-man and kyoten are all Cosmic Canopy projects
   (the owner, 2026-11-08), so code taken from the games carries no attribution. Naming its source is still useful as
   provenance ("from FFD's `PhaseClock`").
+- **Work goes on `main`, rebased on origin's before each push** (the owner, 2027-01-02: "you don't need to be working in
+  branches I prefer we rebase when doing work for the most part"), here and in every package. A branch is the exception,
+  for work that would leave `main` red until another machine does its part, and the record says which part.
 - **Test-driven, with one full suite** (the owner, 2026-11-08: "We will need to use test driven development and use a
   full suite of tests as well so we keep kyoten on track and regression free").
   - A change starts with a test that fails without it. A bug is fixed only after a test reproduces it.
