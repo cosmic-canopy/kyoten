@@ -6,11 +6,12 @@
 # The packages, which the engine and physics_jolt name by version and every project the workspace lists builds on
 # through the overrides `tools/siblings.sh overrides` writes from these lines (web-and-native.md § Decided,
 # 2026-12-13), kama-gpu's third_party/ holding the wgpu-native and DXC a native build takes:
-../kama-window cosmic-canopy/kama-window 9589f67e8133a658bf4ffad9aa59ff5c4e03f714
-../kama-gpu cosmic-canopy/kama-gpu 069f1a97332a8600556a07d44a296ddb802bf152
-../kama-graphics cosmic-canopy/kama-graphics 2d332e16532d6d4047202020cee96d741ac5edf7
-../kama-jolt cosmic-canopy/kama-jolt 39a225f585029458b6d6409321bf9f7c8fc8048d
-../kama-audio cosmic-canopy/kama-audio 7f059c356dfaf429b0aaaa07229b527a51077b56
+../kama-window cosmic-canopy/kama-window 3537978c74c8741f0cf1f67ea77e7ca473d3dbd4
+../kama-gpu cosmic-canopy/kama-gpu 649abec8bd3aae9f38008779a88da32d0993126f
+../kama-image cosmic-canopy/kama-image 27bcd005e26234a60fa78ff194c3a3e0519ce324
+../kama-graphics cosmic-canopy/kama-graphics 91243893a25443416dceb25ab8362839effdd988
+../kama-jolt cosmic-canopy/kama-jolt b47ab17d1f96d647af08d2ab6fa12d46edb77eb0
+../kama-audio cosmic-canopy/kama-audio 425251569f255f742dc0a6ed1a936f04a24edb31
 # The example games, each its own repository, which the gate builds and plays where they are cloned:
 examples/games/fps cosmic-canopy/kyoten-example-fps 97c2a4a58d97e0084e32ea9066711212ac947e7f
 examples/games/vr cosmic-canopy/kyoten-example-vr e7e34baed27210ceb095c9dc6b1910cd941da829

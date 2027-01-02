@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "license": "MIT OR Apache-2.0",
   "kind": "executable",
-  "kama": ">=0.9.1232",
+  "kama": ">=0.9.1523",
   "description": "a fixture for the Asset fields kyoten generate refuses: a missing, miscased or ill-formed path, a private field, a file its kind does not read, a type that is no kind, and a kind with no reader",
   "entry": "src/app.kama",
   "preloadFiles": ["content@/misfiled/content", "out/kyoten/assets@/kyoten/assets"],

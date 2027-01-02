@@ -78,7 +78,7 @@ unsafe fn Result<Model, Owned<Error>> modelOf(const ref DynamicArray<uint8> byte
             foreach (const ref GLTFIssue issue in gltf.issues().iterConst()) { notices.add(item: issue.message()); }
             DynamicArray<ModelMesh> meshes = DynamicArray.empty();
             PaintedWith painted = PaintedWith.none();
-            DynamicArray<GLTFMaterial> looks = gltf.materials();
+            DynamicArray<GLTFMaterial> looks = gltf.materialsMut();
             for (isize i = 0; i < looks.length(); i = i + 1) { painted.wear(maps: mapsOf(m: ref looks[i], painted: painted)); }
             foreach (const ref GLTFMesh mesh in gltf.meshes().iterConst()) {
                 DynamicArray<ModelPrimitive> prims = DynamicArray.empty();
@@ -97,7 +97,7 @@ unsafe fn Result<Model, Owned<Error>> modelOf(const ref DynamicArray<uint8> byte
 // The textures a file's materials are painted with, and the pictures those read, each once, in the order they are met;
 // and each material's maps, in the file's order.
 type resource PaintedWith {
-    DynamicArray<Shared<TextureSource>> sources = DynamicArray.empty();
+    DynamicArray<Shared<const TextureSource>> sources = DynamicArray.empty();
     DynamicArray<Shared<Texture>> maps = DynamicArray.empty();
     DynamicArray<ModelMaps> wornBy = DynamicArray.empty();
 
@@ -144,7 +144,7 @@ type resource PaintedWith {
     public unsafe fn DynamicArray<ModelPicture> pictures() {
         DynamicArray<ModelPicture> out = DynamicArray.empty();
         for (isize i = 0; i < this.maps.length(); i = i + 1) {
-            Shared<TextureSource> s = this.maps[i].source();
+            Shared<const TextureSource> s = this.maps[i].source();
             if (this.pictureOf(source: copy s) < cast<int32>(out.length())) { continue; }
             out.add(item: ModelPicture.of(name: this.maps[i].name(), bytes: copy s.file()));
         }
@@ -152,7 +152,7 @@ type resource PaintedWith {
     }
 
     // The place of `source` among the sources met, one more the first time.
-    unsafe fn int32 pictureOf(Shared<TextureSource> source) {
+    unsafe fn int32 pictureOf(Shared<const TextureSource> source) {
         for (isize i = 0; i < this.sources.length(); i = i + 1) {
             if (sameObject(a: this.sources[i], b: source)) { return cast<int32>(i); }
         }
@@ -171,7 +171,7 @@ fn TextureLevels levelsOf(MinificationTextureFilter f) {
 
 unsafe fn ModelPrimitive primitiveOf(const ref GLTFPrimitive p, const ref DynamicArray<GLTFMaterial> looks, const ref PaintedWith painted) {
     const Shared<BufferGeometry> g = p.geometry();
-    const GLTFMaterial look = p.material();
+    const GLTFMaterial look = copy p.material();
     DynamicArray<ModelAttribute> attributes = DynamicArray.empty();
     foreach (const ref string name in g.deref().attributeNames().iterConst()) {
         attributes.add(item: attributeOf(name: name, a: g.deref().getAttribute(name: name)));
@@ -256,18 +256,18 @@ unsafe fn ModelMaps mapsOf(ref GLTFMaterial m, ref PaintedWith painted) {
     ModelMaps out = ModelMaps.none();
     match (m) {
         case Standard(material: s): {
-            out.color = painted.placeOf(map: s.map());
-            out.normal = painted.placeOf(map: s.normalMap());
-            out.roughness = painted.placeOf(map: s.roughnessMap());
-            out.metallic = painted.placeOf(map: s.metalnessMap());
-            out.occlusion = painted.placeOf(map: s.aoMap());
-            out.emissive = painted.placeOf(map: s.emissiveMap());
+            out.color = painted.placeOf(map: copy s.mapMut());
+            out.normal = painted.placeOf(map: copy s.normalMapMut());
+            out.roughness = painted.placeOf(map: copy s.roughnessMapMut());
+            out.metallic = painted.placeOf(map: copy s.metalnessMapMut());
+            out.occlusion = painted.placeOf(map: copy s.aoMapMut());
+            out.emissive = painted.placeOf(map: copy s.emissiveMapMut());
             F32Vec2 slopes = s.normalScale();
             out.normalScaleX = slopes.x;
             out.normalScaleY = slopes.y;
             out.occlusionStrength = s.aoMapIntensity();
         }
-        case Basic(material: b): { out.color = painted.placeOf(map: b.map()); }
+        case Basic(material: b): { out.color = painted.placeOf(map: copy b.mapMut()); }
     };
     return out;
 }

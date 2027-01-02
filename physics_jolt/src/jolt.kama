@@ -63,7 +63,7 @@
 
 import {
     std::math::F32Vec3, std::math::F32Quat, std::math::cos, std::math::radians, std::collections::SortedMap,
-    std::collections::DynamicArray, std::collections::ConstView,
+    std::collections::DynamicArray, std::collections::View,
     kyoten::physics::PhysicsBackend, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
     kyoten::physics::BodyId, kyoten::physics::ShapeId, kyoten::physics::CharacterId, kyoten::physics::SharedShapeId, kyoten::physics::BodyShape, kyoten::physics::BodyState,
     kyoten::physics::CharacterMoved, kyoten::physics::Character, kyoten::physics::CharacterGround,
@@ -349,7 +349,7 @@ type resource Jolt implements PhysicsBackend<This> {
     }
 
     // Jolt's `ConvexHullShape` of `points`, refused as `Mesh` as Jolt refuses it.
-    public fn Result<SharedShapeId, PhysicsRefused> makeHull(ConstView<F32Vec3> points) {
+    public fn Result<SharedShapeId, PhysicsRefused> makeHull(View<const F32Vec3> points) {
         DynamicArray<F32Vec3> own = DynamicArray.empty();
         isize i = 0;
         while (i < points.length()) {
@@ -360,7 +360,7 @@ type resource Jolt implements PhysicsBackend<This> {
     }
 
     // Jolt's `MeshShape` of the triangles, refused as `Mesh` as Jolt refuses it.
-    public fn Result<SharedShapeId, PhysicsRefused> makeTriangles(ConstView<F32Vec3> vertices, ConstView<uint32> indices) {
+    public fn Result<SharedShapeId, PhysicsRefused> makeTriangles(View<const F32Vec3> vertices, View<const uint32> indices) {
         return this.keep(made: Shape.mesh(vertices: vertices, indices: indices), points: DynamicArray.empty());
     }
 

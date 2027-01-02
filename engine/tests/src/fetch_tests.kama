@@ -52,7 +52,9 @@ type resource FakeHost {
         isize k = 0;
         while (k < n) { into[k] = this.sent[at][k]; k = k + 1; }
         DynamicArray<uint8> rest = DynamicArray.empty();
-        rest.addAll(items: this.sent[at].slice(from: n, count: this.sent[at].length() - n));
+        // Counted first: kama 0.9.1523 stops a read of the list inside another read's arguments (docs/KAMA_GAPS.md KY-111).
+        isize left = this.sent[at].length() - n;
+        rest.addAll(items: this.sent[at].slice(from: n, count: left));
         this.sent[at] = give rest;
         string log = copy this.takenLog;
         this.takenLog = log + "${id}:${n} ";

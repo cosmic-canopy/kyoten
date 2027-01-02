@@ -12,7 +12,7 @@ export { PageFetches };
 
 extern "kyoten_files.h";
 
-extern fn int32 kyoten_fetch_start(UnsafeConstPtr<cchar> url);
+extern fn int32 kyoten_fetch_start(UnsafePtr<const cchar> url);
 extern fn int32 kyoten_fetch_state(int32 id);
 extern fn int32 kyoten_fetch_take(int32 id, UnsafePtr<uint8> into, int32 room);
 extern fn int32 kyoten_fetch_why_length(int32 id);

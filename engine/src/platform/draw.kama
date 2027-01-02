@@ -118,7 +118,7 @@ type resource KeptMesh {
     // The first part's entry, -1 when it draws none.
     public const fn isize materialIndex() { return this.materials.length() > 0 ? this.materials[0] : -1; }
     public const fn isize materialOfPart(isize part) { return this.materials[part]; }
-    public const fn Optional<Shared<BufferGeometry>> geometryOfPart(isize part) {
+    public const fn Optional<Shared<const BufferGeometry>> geometryOfPart(isize part) {
         match (this.shapes[part]) {
             case Some(value: g): { return Optional::Some(value: copy g); }
             case None: { return Optional::None; }
@@ -168,7 +168,7 @@ type resource KeptPrimitive {
     }
 
     public const fn bool drawn() { return this.shape.isSome(); }
-    public const fn Optional<Shared<BufferGeometry>> geometry() {
+    public fn Optional<Shared<BufferGeometry>> geometryMut() {
         match (this.shape) {
             case Some(value: g): { return Optional::Some(value: copy g); }
             case None: { return Optional::None; }
@@ -208,7 +208,7 @@ type resource KeptModel {
     public const fn isize meshCount() { return this.meshList.length(); }
     public const fn const ref KeptModelMesh meshAt(isize index) { return this.meshList[index]; }
     public fn ref KeptModelMesh meshAtMut(isize index) { return this.meshList[index]; }
-    public const fn DynamicArray<Shared<Texture>> textures() { return copy this.textureList; }
+    public fn DynamicArray<Shared<Texture>> texturesMut() { return copy this.textureList; }
     public const fn uint32 arrivalOf() { return this.arrival; }
     public const fn int64 seenAt() { return this.seen; }
     public fn void seenIn(int64 list) { this.seen = list; }
@@ -260,7 +260,8 @@ type resource KeptCamera {
 
     public const fn Handle entityOf() { return this.entity; }
     public const fn int64 seenAt() { return this.seen; }
-    public const fn Shared<View> viewOf() { return copy this.view; }
+    public const fn Shared<const View> viewOf() { return copy this.view; }
+    public fn Shared<View> viewOfMut() { return copy this.view; }
 
     public unsafe fn void look(const ref Camera camera, const ref Pose pose, int64 seen) {
         this.view.derefMut().fovRadMut() = radians(deg: camera.fov);
@@ -297,7 +298,7 @@ type enum MadeMaterial {
     Basic(Shared<MeshBasicMaterial> material);
 
     // The material an instance draws with.
-    public unsafe const fn Shared<LibraryMaterial> material() {
+    public unsafe fn Shared<LibraryMaterial> materialMut() {
         return match (this) { case Standard(material: m): copy m; case Basic(material: m): copy m; };
     }
 }
@@ -384,18 +385,19 @@ type resource KeptMaterial {
         this.value = value;
         this.colours = colours;
         this.worn = worn;
-        this.made = made.material();
+        this.made = made.materialMut();
         this.typed = give made;
     }
 
     public const fn bool holds(const ref Material other, bool colours, const ref WornMaps worn) {
         return this.colours == colours && sameMaterialAs(a: this.value, b: other) && sameWorn(a: this.worn, b: worn);
     }
-    public const fn Shared<LibraryMaterial> material() { return copy this.made; }
-    public const fn Optional<Shared<MeshStandardMaterial>> standard() {
+    public const fn Shared<const LibraryMaterial> material() { return copy this.made; }
+    public fn Shared<LibraryMaterial> materialMut() { return copy this.made; }
+    public const fn Optional<Shared<const MeshStandardMaterial>> standard() {
         return match (this.typed) { case Standard(material: m): Optional::Some(value: copy m); case Basic(material: _): Optional::None; };
     }
-    public const fn Optional<Shared<MeshBasicMaterial>> basic() {
+    public const fn Optional<Shared<const MeshBasicMaterial>> basic() {
         return match (this.typed) { case Basic(material: m): Optional::Some(value: copy m); case Standard(material: _): Optional::None; };
     }
     public const fn Material valueOf() { return this.value; }
@@ -420,8 +422,9 @@ type resource MissingMaterial {
     }
 
     // The one material, as an instance draws with it, and as its own type.
-    public const fn Shared<LibraryMaterial> material() { return copy this.made; }
-    public const fn Shared<MeshBasicMaterial> unlit() { return copy this.typed; }
+    public const fn Shared<const LibraryMaterial> material() { return copy this.made; }
+    public fn Shared<LibraryMaterial> materialMut() { return copy this.made; }
+    public const fn Shared<const MeshBasicMaterial> unlit() { return copy this.typed; }
 }
 
 type resource Drawing {
@@ -524,7 +527,7 @@ type resource Drawing {
     public fn void viewsInto(ref DynamicArray<Shared<View>> into) {
         into.clear();
         for (isize i = 0; i < this.cameras.length(); i = i + 1) {
-            match (this.cameras[i]) { case Some(value: c): { into.add(item: c.viewOf()); } case None: { } };
+            match (this.cameras[i]) { case Some(value: c): { into.add(item: c.viewOfMut()); } case None: { } };
         }
     }
 
@@ -562,7 +565,7 @@ type resource Drawing {
     }
 
     // What it keeps, for the platform and its tests.
-    public const fn Shared<FlatRenderScene> scene() { return copy this.flat; }
+    public const fn Shared<const FlatRenderScene> scene() { return copy this.flat; }
     public const fn int32 zoneSize() { return this.zone; }
     public const fn isize meshCount() { return liveIn(table: this.meshes); }
     public const fn isize lightCount() { return liveIn(table: this.lights); }
@@ -585,7 +588,7 @@ type resource Drawing {
         if (!this.keepsMesh(entity: entity)) { return -1; }
         return match (this.meshes[cast<isize>(entity.slot())]) { case Some(value: k): k.partCount(); case None: -1; };
     }
-    public const fn Optional<Shared<BufferGeometry>> geometryOfPart(Handle entity, isize part) {
+    public const fn Optional<Shared<const BufferGeometry>> geometryOfPart(Handle entity, isize part) {
         if (!this.keepsMesh(entity: entity)) { return Optional::None; }
         match (this.meshes[cast<isize>(entity.slot())]) {
             case Some(value: k): {
@@ -596,7 +599,7 @@ type resource Drawing {
         };
     }
     // The one geometry every built-in box is drawn with: for the platform's tests.
-    public const fn Shared<Geometry> boxGeometry() { return copy this.box; }
+    public const fn Shared<const Geometry> boxGeometry() { return copy this.box; }
     public const fn isize materialOfPart(Handle entity, isize part) {
         if (!this.keepsMesh(entity: entity)) { return -1; }
         match (this.meshes[cast<isize>(entity.slot())]) {
@@ -609,7 +612,7 @@ type resource Drawing {
     }
     // The material table's entry `index` as the library's standard material, none where it is unlit: for the platform's
     // tests.
-    public const fn Optional<Shared<MeshStandardMaterial>> standardAt(isize index) {
+    public const fn Optional<Shared<const MeshStandardMaterial>> standardAt(isize index) {
         if (index < 0 || index >= this.materials.length()) { return Optional::None; }
         match (this.materials[index]) {
             case Some(value: m): { return m.standard(); }
@@ -617,7 +620,7 @@ type resource Drawing {
         };
     }
     // The material table's entry `index` as the library's unlit material, none where it is lit: for the platform's tests.
-    public const fn Optional<Shared<MeshBasicMaterial>> basicAt(isize index) {
+    public const fn Optional<Shared<const MeshBasicMaterial>> basicAt(isize index) {
         if (index < 0 || index >= this.materials.length()) { return Optional::None; }
         match (this.materials[index]) {
             case Some(value: m): { return m.basic(); }
@@ -648,7 +651,8 @@ type resource Drawing {
         if (!this.keepsMesh(entity: entity)) { return -1; }
         return match (this.meshes[cast<isize>(entity.slot())]) { case Some(value: k): k.materialIndex(); case None: -1; };
     }
-    public const fn Optional<Shared<LibraryMaterial>> materialAt(isize index) {
+    // The library material at entry `index`, the missing magenta's too, to read; and as an instance draws with it.
+    public const fn Optional<Shared<const LibraryMaterial>> materialAt(isize index) {
         if (index == Drawing::missing) {
             match (this.missingMade) {
                 case Some(value: m): { return Optional::Some(value: m.material()); }
@@ -661,8 +665,21 @@ type resource Drawing {
             case None: { return Optional::None; }
         };
     }
+    fn Optional<Shared<LibraryMaterial>> materialAtMut(isize index) {
+        if (index == Drawing::missing) {
+            match (this.missingMade) {
+                case Some(value: m): { return Optional::Some(value: m.materialMut()); }
+                case None: { return Optional::None; }
+            };
+        }
+        if (index < 0 || index >= this.materials.length()) { return Optional::None; }
+        match (this.materials[index]) {
+            case Some(value: m): { return Optional::Some(value: m.materialMut()); }
+            case None: { return Optional::None; }
+        };
+    }
     // The missing magenta, once a mesh with no `Material` has been drawn: for the platform's tests.
-    public const fn Optional<Shared<MeshBasicMaterial>> missingMaterial() {
+    public const fn Optional<Shared<const MeshBasicMaterial>> missingMaterial() {
         match (this.missingMade) {
             case Some(value: m): { return Optional::Some(value: m.unlit()); }
             case None: { return Optional::None; }
@@ -673,12 +690,24 @@ type resource Drawing {
         if (slot >= this.meshes.length()) { return false; }
         return match (this.meshes[slot]) { case Some(value: k): k.entityOf().equals(other: entity); case None: false; };
     }
-    public const fn Optional<Shared<View>> viewOf(Handle entity) {
+    // The view `entity`'s camera is drawn through, to read; and, for the platform's tests, to write.
+    public const fn Optional<Shared<const View>> viewOf(Handle entity) {
         isize slot = cast<isize>(entity.slot());
         if (slot >= this.cameras.length()) { return Optional::None; }
         match (this.cameras[slot]) {
             case Some(value: k): {
                 if (k.entityOf().equals(other: entity)) { return Optional::Some(value: k.viewOf()); }
+                return Optional::None;
+            }
+            case None: { return Optional::None; }
+        };
+    }
+    public fn Optional<Shared<View>> viewOfMut(Handle entity) {
+        isize slot = cast<isize>(entity.slot());
+        if (slot >= this.cameras.length()) { return Optional::None; }
+        match (this.cameras[slot]) {
+            case Some(value: k): {
+                if (k.entityOf().equals(other: entity)) { return Optional::Some(value: k.viewOfMut()); }
                 return Optional::None;
             }
             case None: { return Optional::None; }
@@ -751,7 +780,7 @@ type resource Drawing {
                     return;
                 }
                 this.release(index: was);
-                Optional<Shared<LibraryMaterial>> drawnWith = this.materialAt(index: mat);
+                Optional<Shared<LibraryMaterial>> drawnWith = this.materialAtMut(index: mat);
                 match (this.meshes[slot]) {
                     case Some(value: k): {
                         match (drawnWith) { case Some(value: s): { k.drawWith(material: copy s, index: mat, wanted: m.material); } case None: { } };
@@ -784,7 +813,7 @@ type resource Drawing {
             case Shape(shape: _): {
                 KeptMesh k = KeptMesh.make(m: m, world: world, cell: cell, seen: seen, arrival: 0);
                 isize mat = this.materialFor(material: m.material);
-                match (this.materialAt(index: mat)) {
+                match (this.materialAtMut(index: mat)) {
                     case Some(value: drawnWith): {
                         k.add(scene: copy this.flat, geometry: copy this.box, buffers: Optional::None, material: copy drawnWith, index: mat);
                     }
@@ -807,9 +836,9 @@ type resource Drawing {
         match (this.models[slot]) {
             case Some(value: model): {
                 if (mesh < 0 || mesh >= model.meshCount()) { return; }
-                textures = model.textures();
+                textures = model.texturesMut();
                 for (isize i = 0; i < model.meshAt(index: mesh).partCount(); i = i + 1) {
-                    match (model.meshAtMut(index: mesh).partAtMut(index: i).geometry()) {
+                    match (model.meshAtMut(index: mesh).partAtMut(index: i).geometryMut()) {
                         case Some(value: g): {
                             shapes.add(item: copy g);
                             looks.add(item: model.meshAt(index: mesh).partAt(index: i).material());
@@ -828,7 +857,7 @@ type resource Drawing {
                 case Some(value: v): this.plainFor(value: v);
                 case None: this.sharedFor(value: looks[i], colours: tinted[i], worn: worn[i], textures: textures);
             };
-            match (this.materialAt(index: mat)) {
+            match (this.materialAtMut(index: mat)) {
                 case Some(value: drawnWith): {
                     Shared<BufferGeometry> buffers = copy shapes[i];
                     Shared<Geometry> shape = copy buffers;

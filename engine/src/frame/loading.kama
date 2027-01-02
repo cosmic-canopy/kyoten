@@ -216,7 +216,8 @@ type resource Loading {
         this.trees.add(item: t);
         this.treeSlots.add(item: DynamicArray.empty());
         this.groupTrees[group].add(item: id);
-        foreach (isize l in this.levelsOf(tree: id)) { this.levels[l].entities = this.levels[l].entities + 1; }
+        DynamicArray<isize> within = this.levelsOf(tree: id);
+        foreach (isize l in within) { this.levels[l].entities = this.levels[l].entities + 1; }
         // A tree joining a group that failed fails, as a block or a zone appears whole or not at all.
         if (isFailed(s: this.groups[group].state)) {
             string why = this.groupWhy(group: group);
@@ -250,7 +251,8 @@ type resource Loading {
         FileLoad f = this.files.getRef(key: slot);
         bool arrived = match (f.state) { case Loaded: true; case _: false; };
         DynamicArray<isize> counting = DynamicArray.empty();
-        foreach (isize l in this.levelsOf(tree: tree)) {
+        DynamicArray<isize> within = this.levelsOf(tree: tree);
+        foreach (isize l in within) {
             if (this.levelSlots[l].contains(key: slot)) { continue; }
             this.levelSlots[l].put(key: slot, value: true);
             this.levels[l].bytesAll = this.levels[l].bytesAll + f.size;
@@ -342,7 +344,8 @@ type resource Loading {
         bool appeared = match (was) { case Loaded: true; case _: false; };
         this.trees[tree].state = LoadState::Failed;
         if (this.groups[this.trees[tree].group].holds) { this.holdFailed = true; }
-        foreach (isize l in this.levelsOf(tree: tree)) {
+        DynamicArray<isize> within = this.levelsOf(tree: tree);
+        foreach (isize l in within) {
             if (appeared) { this.levels[l].appeared = this.levels[l].appeared - 1; }
             this.levels[l].failed = this.levels[l].failed + 1;
             if (this.levelWhy[l].isEmpty()) { this.levelWhy[l] = copy why; }
@@ -370,7 +373,8 @@ type resource Loading {
         while (t < this.trees.length()) {
             if (isWaiting(s: this.trees[t].state) && ready[this.trees[t].group]) {
                 this.trees[t].state = LoadState::Loaded;
-                foreach (isize l in this.levelsOf(tree: t)) { this.levels[l].appeared = this.levels[l].appeared + 1; }
+                DynamicArray<isize> within = this.levelsOf(tree: t);
+                foreach (isize l in within) { this.levels[l].appeared = this.levels[l].appeared + 1; }
                 now.add(item: t);
             }
             t = t + 1;

@@ -14,6 +14,7 @@
     "../kama-gpu": { "optional": false },
     "../kama-graphics": { "optional": false },
     "../kama-jolt": { "optional": false },
-    "../kama-audio": { "optional": false }
+    "../kama-audio": { "optional": false },
+    "../kama-image": { "optional": false }
   }
 }

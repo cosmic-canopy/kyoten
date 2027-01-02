@@ -13,7 +13,7 @@
 // each `Sight`, in Update, Constraints and Output, and print what it met.
 
 import {
-    core::println, std::math::round, std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, std::collections::DynamicArray, std::collections::ConstView, kyoten::frame::Time, kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::SendValue, kyoten::world::RayQuery, kyoten::world::RayHit, kyoten::frame::CollisionLayerId, std::math::F32Mat3,
+    core::println, std::math::round, std::math::F32Vec3, std::math::F32Quat, std::collections::SortedMap, std::collections::DynamicArray, std::collections::View, kyoten::frame::Time, kyoten::world::WorldTransform, kyoten::world::RelativeTransform, kyoten::world::SendValue, kyoten::world::RayQuery, kyoten::world::RayHit, kyoten::frame::CollisionLayerId, std::math::F32Mat3,
     kyoten::physics::PhysicsBackend, kyoten::physics::RayPasses, kyoten::physics::RayTarget, kyoten::physics::RayMet, kyoten::physics::PhysicsSettings, kyoten::physics::PhysicsRefused,
     kyoten::physics::BodyId, kyoten::physics::ShapeId, kyoten::physics::CharacterId, kyoten::physics::SharedShapeId, kyoten::physics::BodyShape, kyoten::physics::BodyState,
     kyoten::physics::MotionType, kyoten::physics::CharacterMoved,
@@ -209,7 +209,7 @@ type resource Fake implements PhysicsBackend<This> {
         return Result::Ok(value: Fake.of(limit: settings.bodies, gravity: settings.gravity));
     }
 
-    public fn Result<SharedShapeId, PhysicsRefused> makeHull(ConstView<F32Vec3> points) {
+    public fn Result<SharedShapeId, PhysicsRefused> makeHull(View<const F32Vec3> points) {
         this.meshShapes = this.meshShapes + 1;
         isize n = points.length();
         uint64 id = this.meshShapes;
@@ -217,7 +217,7 @@ type resource Fake implements PhysicsBackend<This> {
         return Result::Ok(value: SharedShapeId.of(raw: id));
     }
 
-    public fn Result<SharedShapeId, PhysicsRefused> makeTriangles(ConstView<F32Vec3> vertices, ConstView<uint32> indices) {
+    public fn Result<SharedShapeId, PhysicsRefused> makeTriangles(View<const F32Vec3> vertices, View<const uint32> indices) {
         this.meshShapes = this.meshShapes + 1;
         isize n = vertices.length();
         isize k = indices.length() / 3;

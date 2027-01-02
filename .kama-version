@@ -868,5 +868,5 @@
 #   `Shared.intoInner()`, CRC-32 by slices, a worklet build packing no file, lock borrows, deflate's preset dictionary,
 #   a release leaving trap locations out, and lldb's formatters.
 #   Every manifest's "kama" minimum is raised to >=0.9.1232, the owner's rule of 2026-12-08.
-KAMA_VERSION=0.9.1232
-KAMA_BUILD=g94f35abb
+KAMA_VERSION=0.9.1523
+KAMA_BUILD=ge6635a99

@@ -941,7 +941,7 @@ fn string rayKama(const ref Schedule s, const ref ImportSet imports, const ref I
     t = t + "\n// The `" + query + "` a pass hands each processor that asks for a ray. It holds the world by its address, since the pass\n";
     t = t + "// writes other parts of it meanwhile; no processor that asks is unordered against one that writes the bodies.\n";
     t = t + "type resource " + rayReaderType() + " implements " + query + " {\n";
-    t = t + "    UnsafeConstPtr<" + world + "> w;\n";
+    t = t + "    UnsafePtr<const " + world + "> w;\n";
     t = t + "    public unsafe ctor over(const ref " + world + " w) { this.w = addr(of: w); }\n";
     t = t + "    public unsafe const fn " + hit + " closest(" + taken + ") {\n";
     t = t + "        return " + closestFn() + "(w: this.w[0], " + handed + ");\n";
@@ -1199,7 +1199,7 @@ fn string liveKama(const ref DynamicArray<Family> families, const ref Schedule s
             t = t + "// `" + currentFn(path: c) + "`. It holds the world by its address, since the pass writes other columns of it\n";
             t = t + "// meanwhile; no processor reading `" + ty + "` live writes it, so no row it reads changes under it.\n";
             t = t + "type resource " + readerType(path: c) + " implements " + contract + "<" + ty + "> {\n";
-            t = t + "    UnsafeConstPtr<" + world + "> w;\n";
+            t = t + "    UnsafePtr<const " + world + "> w;\n";
             t = t + "    public unsafe ctor over(const ref " + world + " w) { this.w = addr(of: w); }\n";
             t = t + "    public unsafe const fn " + found + "<" + ty + "> get(" + handle + " of) { return " + currentFn(path: c)
                 + "(w: this.w[0], of: of); }\n";
@@ -1215,7 +1215,7 @@ fn string liveKama(const ref DynamicArray<Family> families, const ref Schedule s
             t = t + "\n// The `" + contract + "<" + ty + ">` Output hands each processor that reads it: the world's tables at the frame's\n";
             t = t + "// time, through `" + shownCurrentFn(path: c) + "`, holding the world by its address as `" + readerType(path: c) + "` would.\n";
             t = t + "type resource " + shownReaderType(path: c) + " implements " + contract + "<" + ty + "> {\n";
-            t = t + "    UnsafeConstPtr<" + world + "> w;\n";
+            t = t + "    UnsafePtr<const " + world + "> w;\n";
             t = t + "    " + frameTime + " at;\n";
             t = t + "    public unsafe ctor over(const ref " + world + " w, " + frameTime + " at) { this.w = addr(of: w); this.at = at; }\n";
             t = t + "    public unsafe const fn " + found + "<" + ty + "> get(" + handle + " of) { return " + shownCurrentFn(path: c)

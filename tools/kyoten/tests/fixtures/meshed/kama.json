@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "license": "MIT OR Apache-2.0",
   "kind": "executable",
-  "kama": ">=0.9.1232",
+  "kama": ">=0.9.1523",
   "description": "a fixture for a Mesh drawing one of a model's meshes in a game naming no Asset<Model> and no processor reading models, so the world keeps their store for the Mesh alone",
   "entry": "src/app.kama",
   "preloadFiles": [

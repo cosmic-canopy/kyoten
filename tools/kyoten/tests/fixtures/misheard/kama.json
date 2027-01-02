@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "license": "MIT OR Apache-2.0",
   "kind": "executable",
-  "kama": ">=0.9.1232",
+  "kama": ">=0.9.1523",
   "description": "a fixture for the sounds kyoten generate refuses: a name no sound or bus has, buses in a circle, a file that is not there or no sound, a field nothing can set, and a processor asking for one wrongly",
   "entry": "src/app.kama",
   "preloadFiles": ["content@/misheard/content", "out/kyoten/assets@/kyoten/assets"],

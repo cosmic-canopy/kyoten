@@ -138,7 +138,7 @@ unsafe fn Drawing drawingOf(bool pictures) {
     return d;
 }
 
-unsafe fn Optional<Shared<MeshStandardMaterial>> litPart(ref Drawing d, uint32 who, isize part) {
+unsafe fn Optional<Shared<const MeshStandardMaterial>> litPart(ref Drawing d, uint32 who, isize part) {
     return d.standardAt(index: d.materialOfPart(entity: Handle.of(slot: who, generation: 0), part: part));
 }
 
@@ -190,12 +190,12 @@ unsafe fn void drawnCases(ref Tally t) {
 
     match (litPart(d: d, who: 0, part: 0)) {
         case Some(value: m): {
-            Optional<Shared<Texture>> color = m.map();
-            Optional<Shared<Texture>> bumps = m.normalMap();
-            Optional<Shared<Texture>> roughs = m.roughnessMap();
-            Optional<Shared<Texture>> metals = m.metalnessMap();
-            Optional<Shared<Texture>> shade = m.aoMap();
-            Optional<Shared<Texture>> glow = m.emissiveMap();
+            Optional<Shared<const Texture>> color = m.map();
+            Optional<Shared<const Texture>> bumps = m.normalMap();
+            Optional<Shared<const Texture>> roughs = m.roughnessMap();
+            Optional<Shared<const Texture>> metals = m.metalnessMap();
+            Optional<Shared<const Texture>> shade = m.aoMap();
+            Optional<Shared<const Texture>> glow = m.emissiveMap();
             bool all = color.isSome() && bumps.isSome() && roughs.isSome() && metals.isSome() && shade.isSome() && glow.isSome();
             t.verdict(name: "Drawing: a painted primitive's material has each of its six maps", why: all ? "" : "it lacks one");
             if (!all) { return; }

@@ -14,7 +14,7 @@
 //   kama's run has ended, as the ninety-third session's probe did.
 
 import { core::println, core::eprintln, std::collections::DynamicArray, std::collections::SortedMap,
-         std::collections::ConstView, std::net::TcpListener, std::net::TcpStream, std::io::IoError,
+         std::collections::View, std::net::TcpListener, std::net::TcpStream, std::io::IoError,
          std::process::Process, std::process::ExitStatus, std::time::Duration, std::time::monotonicNow,
          std::fs::readFile, std::fs::readText, std::encoding::utf8::decodeLossy, kyoten::content::LoadRefusals,
          kyoten::content::AssetManifest, kyoten::content::manifestOf, Kama, exitCodeOf, Manifest, AssetSources,
@@ -142,7 +142,7 @@ unsafe fn int64 runServing(ref Kama kama, DynamicArray<string> argv, const ref H
 }
 
 // Every byte of `bytes` to `s`; false when the peer went.
-unsafe fn bool sendAll(ref TcpStream s, ConstView<uint8> bytes) {
+unsafe fn bool sendAll(ref TcpStream s, View<const uint8> bytes) {
     isize off = 0;
     isize total = bytes.length();
     while (off < total) {

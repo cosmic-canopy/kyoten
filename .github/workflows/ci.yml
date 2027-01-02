@@ -17,7 +17,7 @@ name: ci
 # A change to docs alone runs nothing: the gate reads no doc.
 on:
   push:
-    branches: [main]
+    branches: [main, const-rules]   # const-rules: kama's const rules, until its bump is on main (KYR-107)
     paths-ignore: ['docs/**', '**/*.md']
   pull_request:
     branches: [main]

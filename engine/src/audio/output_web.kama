@@ -13,7 +13,7 @@ export { soundOutput };
 
 extern "kyoten_audio.h";
 
-extern fn int32 kyoten_audio_program_url(UnsafeConstPtr<cchar> path, UnsafePtr<uint8> into, int32 room);
+extern fn int32 kyoten_audio_program_url(UnsafePtr<const cchar> path, UnsafePtr<uint8> into, int32 room);
 
 // Where `kyoten build` packs the page's audio program, beside the game's asset manifests (the tool's audio_worklet.kama).
 fn string audioProgram() { return "/kyoten/assets/audio_worklet.js"; }

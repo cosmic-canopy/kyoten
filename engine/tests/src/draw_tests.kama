@@ -415,7 +415,8 @@ unsafe fn void cameraCases(ref Tally t) {
     // laid out, with nothing drawn: the target's 32 by 16, and the projection a render would draw it with, an aspect of 2
     DynamicArray<DrawnView> laid = DynamicArray.empty();
     d.laidOutViews(into: laid);
-    Shared<View> twin = new View.make(scene: d.scene(), fovRad: radians(deg: 45.0), near: 0.5, far: 50.0);
+    Shared<FlatRenderScene> apart = new FlatRenderScene.make(cellSize: cellsOf(d: d));
+    Shared<View> twin = new View.make(scene: give apart, fovRad: radians(deg: 45.0), near: 0.5, far: 50.0);
     twin.aspectMut() = Optional::Some(value: 2.0);
     DrawnView want = drawnViewOf(camera: wide, pose: eye, rect: ViewRect.whole(), drawn: ViewDrawn.of(width: 32, height: 16, projection: twin.projectionMatrix()));
     isize laidCount = laid.length();
@@ -429,7 +430,7 @@ unsafe fn void cameraCases(ref Tally t) {
     RenderFrame sliver = listOf(whole: true, zone: 16);
     sliver.addCamera(entry: DrawnCamera.of(entity: entity(slot: 3, generation: 0), pose: eye, cuts: 0, camera: wide, entered: true));
     narrow.apply(list: ref sliver);
-    match (narrow.viewOf(entity: entity(slot: 3, generation: 0))) {
+    match (narrow.viewOfMut(entity: entity(slot: 3, generation: 0))) {
         case Some(value: v): { v.derefMut().rectangleMut() = ViewRect.of(at: F32Vec2.of(x: 0.0, y: 0.0), span: F32Vec2.of(x: 0.001, y: 1.0)); }
         case None: { }
     };

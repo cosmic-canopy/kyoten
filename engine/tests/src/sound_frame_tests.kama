@@ -102,7 +102,7 @@ unsafe fn void handedCases(ref Tally t) {
 
     DynamicArray<float32> planes = DynamicArray.empty();
     planes.add(item: 0.1); planes.add(item: 0.2); planes.add(item: 0.3); planes.add(item: 0.4); planes.add(item: 0.5); planes.add(item: 0.6);
-    UnsafeConstPtr<float32> first = planes.dataPtr();
+    UnsafePtr<const float32> first = planes.dataPtr();
     f.addArrived(slot: 5, samples: SoundSamples.of(samples: give planes, channels: 2, sampleRate: 44100.0));
     isize count = f.arrivedCount();
     uint32 slot = f.arrivedSlotAt(index: 0);

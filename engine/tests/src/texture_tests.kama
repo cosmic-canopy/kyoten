@@ -228,18 +228,18 @@ unsafe fn isize partsOf(ref Drawing d, uint32 who) { return d.partsOf(entity: Ha
 
 // What the library texture `who`'s material reads its colour or its bumps through says of itself; "none" with none.
 unsafe fn string mapOf(ref Drawing d, uint32 who, bool bumps) {
-    Optional<Shared<MeshStandardMaterial>> made = d.standardAt(index: entryOf(d: d, who: who));
+    Optional<Shared<const MeshStandardMaterial>> made = d.standardAt(index: entryOf(d: d, who: who));
     match (made) {
         case Some(value: m): {
-            Optional<Shared<LibraryTexture>> map = bumps ? m.normalMap() : m.map();
+            Optional<Shared<const LibraryTexture>> map = bumps ? m.normalMap() : m.map();
             return match (map) { case Some(value: x): saysOf(t: x.deref()); case None: "none"; };
         }
         case None: { return "no material"; }
     };
 }
 
-unsafe fn Optional<Shared<LibraryTexture>> colourOf(ref Drawing d, uint32 who) {
-    Optional<Shared<MeshStandardMaterial>> made = d.standardAt(index: entryOf(d: d, who: who));
+unsafe fn Optional<Shared<const LibraryTexture>> colourOf(ref Drawing d, uint32 who) {
+    Optional<Shared<const MeshStandardMaterial>> made = d.standardAt(index: entryOf(d: d, who: who));
     match (made) { case Some(value: m): { return m.map(); } case None: { return Optional::None; } };
 }
 
@@ -251,7 +251,7 @@ fn Texture fileOf(isize size) {
 }
 
 // A library texture's file by its length, and whether it is read as colours or as numbers.
-unsafe fn string readBriefly(Optional<Shared<LibraryTexture>> map) {
+unsafe fn string readBriefly(Optional<Shared<const LibraryTexture>> map) {
     return match (map) {
         case Some(value: x): {
             isize bytes = x.deref().source().file().length();
@@ -283,7 +283,7 @@ unsafe fn void eachMapCases(ref Tally t) {
     flat.normalTexture = at(slot: 9);
     list.addMesh(entry: boxIn(who: 1, look: flat));
     d.apply(list: ref list);
-    Optional<Shared<MeshStandardMaterial>> made = d.standardAt(index: entryOf(d: d, who: 0));
+    Optional<Shared<const MeshStandardMaterial>> made = d.standardAt(index: entryOf(d: d, who: 0));
     string says = match (made) {
         case Some(value: m): readBriefly(map: m.map()) + ", " + readBriefly(map: m.normalMap()) + ", " + readBriefly(map: m.roughnessMap()) + ", "
             + readBriefly(map: m.metalnessMap()) + ", " + readBriefly(map: m.aoMap()) + ", " + readBriefly(map: m.emissiveMap());
@@ -353,14 +353,14 @@ unsafe fn void laidCases(ref Tally t) {
     t.verdict(name: "Drawing: and two laid alike share one", why: a >= 0 && a == b ? "" : "entries ${a} and ${b}");
 
     // A box's front face, seen from ahead of it: the top of the picture at its top, its left at its left.
-    Shared<Geometry> box = d.boxGeometry();
+    Shared<const Geometry> box = d.boxGeometry();
     t.verdict(name: "Drawing: a built-in shape shows a picture's top at its top", why: frontOf(box: box.buffers()));
 }
 
 // Whether two entities' colours are read from one source, and whether they are one texture.
 unsafe fn string sharedBy(ref Drawing d, uint32 a, uint32 b) {
-    Optional<Shared<LibraryTexture>> first = colourOf(d: d, who: a);
-    Optional<Shared<LibraryTexture>> second = colourOf(d: d, who: b);
+    Optional<Shared<const LibraryTexture>> first = colourOf(d: d, who: a);
+    Optional<Shared<const LibraryTexture>> second = colourOf(d: d, who: b);
     return match (first) {
         case Some(value: x): match (second) {
             case Some(value: y): sameObject(a: x.deref().source(), b: y.deref().source()) ? "one source" : "two sources";
@@ -409,7 +409,7 @@ unsafe fn void drawnCases(ref Tally t) {
               why: expect(got: mapOf(d: d, who: 0, bumps: true), want: "70 bytes, not asked for, let go, numbers, mirror mirror, nearest nearest-linear, uv 0, levels made"));
     t.verdict(name: "Drawing: by default it repeats and is blended smoothly",
               why: expect(got: mapOf(d: d, who: 2, bumps: false), want: "70 bytes, not asked for, let go, srgb, repeat repeat, linear linear-linear, uv 0, levels made"));
-    Optional<Shared<LibraryTexture>> colour = colourOf(d: d, who: 0);
+    Optional<Shared<const LibraryTexture>> colour = colourOf(d: d, who: 0);
     F32Mat3 laid = match (colour) { case Some(value: x): x.deref().matrix(); case None: F32Mat3.identity(); };
     bool placed = laid.cols[0].x == 2.0 && laid.cols[1].x == 0.0 && laid.cols[2].x == 0.25
         && laid.cols[0].y == 0.0 && laid.cols[1].y == 3.0 && laid.cols[2].y == 0.5 && laid.cols[2].z == 1.0;
@@ -463,7 +463,7 @@ unsafe fn void drawnCases(ref Tally t) {
     isize asked = partsOf(d: d, who: 6);
     t.verdict(name: "Drawing: a texture first read as numbers after its file was let go is said back, to be handed again",
               why: asked == 0 ? expect(got: lackedBy(list: sixth), want: "5 ") : "parts ${asked}");
-    Optional<Shared<LibraryTexture>> before = colourOf(d: d, who: 2);
+    Optional<Shared<const LibraryTexture>> before = colourOf(d: d, who: 2);
     isize entry = entryOf(d: d, who: 2);
     RenderFrame seventh = listOf(whole: false);
     seventh.addTexture(slot: 5, texture: Texture.of(bytes: pixelPng()));
@@ -471,7 +471,7 @@ unsafe fn void drawnCases(ref Tally t) {
     t.verdict(name: "Drawing: then it is drawn both ways",
               why: expect(got: mapOf(d: d, who: 6, bumps: true) + " / " + sharedBy(d: d, a: 0, b: 2),
                           want: "70 bytes, not asked for, let go, numbers, repeat repeat, linear linear-linear, uv 0, levels made / one source"));
-    Optional<Shared<LibraryTexture>> after = colourOf(d: d, who: 2);
+    Optional<Shared<const LibraryTexture>> after = colourOf(d: d, who: 2);
     bool anew = match (before) {
         case Some(value: x): match (after) { case Some(value: y): !sameObject(a: x.deref().source(), b: y.deref().source()); case None: false; };
         case None: false;

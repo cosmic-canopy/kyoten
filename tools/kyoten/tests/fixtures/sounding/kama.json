@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "license": "MIT OR Apache-2.0",
   "kind": "executable",
-  "kama": ">=0.9.1232",
+  "kama": ">=0.9.1523",
   "description": "a fixture for a game that sounds: its sounds and buses in its records, a component naming a sound, processors that ask for one, and what is heard each frame, on an output driven by hand",
   "entry": "src/app.kama",
   "preloadFiles": ["content@/sounding/content", "out/kyoten/assets@/kyoten/assets"],

@@ -4,7 +4,7 @@
 
 import {
     Tally, shownSet, namesOf, std::math::F32Vec3, std::math::F32Quat, std::math::acos, std::collections::SortedMap, std::collections::DynamicArray,
-    std::collections::ConstView,
+    std::collections::View,
     kyoten::frame::Handle, kyoten::frame::ZoneCoord, kyoten::frame::WorldPlace, kyoten::frame::RelativePlace, kyoten::frame::Time, kyoten::frame::Asset, kyoten::frame::Assets,
     kyoten::frame::Material, kyoten::frame::Model, kyoten::frame::ModelMesh, kyoten::frame::ModelPrimitive,
     kyoten::frame::ModelAttribute, kyoten::frame::ModelTopology, kyoten::physics::ColliderShape,
@@ -160,7 +160,7 @@ type resource FakeBackend implements PhysicsBackend<This> {
         return Result::Ok(value: FakeBackend.of(limit: settings.bodies, gravity: settings.gravity));
     }
 
-    public fn Result<SharedShapeId, PhysicsRefused> makeHull(ConstView<F32Vec3> points) {
+    public fn Result<SharedShapeId, PhysicsRefused> makeHull(View<const F32Vec3> points) {
         isize n = points.length();
         if (n < 4) { return Result::Err(error: PhysicsRefused::Mesh); }
         this.shared = this.shared + 1;
@@ -171,7 +171,7 @@ type resource FakeBackend implements PhysicsBackend<This> {
         return Result::Ok(value: SharedShapeId.of(raw: id));
     }
 
-    public fn Result<SharedShapeId, PhysicsRefused> makeTriangles(ConstView<F32Vec3> vertices, ConstView<uint32> indices) {
+    public fn Result<SharedShapeId, PhysicsRefused> makeTriangles(View<const F32Vec3> vertices, View<const uint32> indices) {
         isize n = indices.length();
         isize of = vertices.length();
         if (n < 3) { return Result::Err(error: PhysicsRefused::Mesh); }

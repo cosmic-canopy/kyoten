@@ -43,7 +43,7 @@
 //
 // Positions are in the physics world's frame, metres from its centre zone's centre; `Physics<B>` carries them across.
 
-import { std::math::F32Vec3, std::math::F32Quat, std::collections::ConstView, std::collections::DynamicArray, Character, ColliderShape, CharacterGround, MotionType, CollisionLayerSet };
+import { std::math::F32Vec3, std::math::F32Quat, std::collections::View, std::collections::DynamicArray, Character, ColliderShape, CharacterGround, MotionType, CollisionLayerSet };
 
 export { PhysicsSettings, PhysicsRefused, BodyId, ShapeId, CharacterId, SharedShapeId, BodyShape, BodyState, CharacterMoved, RayPasses, RayTarget, RayMet, PhysicsBackend };
 
@@ -231,11 +231,11 @@ type contract PhysicsBackend<T is This> for resource {
 
     // The convex hull of `points`, for every body shape that names it, each of its own scale and density, kept as long as
     // the backend is; or refused as `Mesh`, points it can make no hull of.
-    fn Result<SharedShapeId, PhysicsRefused> makeHull(ConstView<F32Vec3> points);
+    fn Result<SharedShapeId, PhysicsRefused> makeHull(View<const F32Vec3> points);
     // The triangles each three of `indices` name among `vertices`, wound counter-clockwise seen from the front, the same;
     // or refused as `Mesh`. Each vertex is a place of its own, so triangles that meet share theirs, and the edges inside a
     // flat floor are known from them. Only a static or a kinematic body is ever given it.
-    fn Result<SharedShapeId, PhysicsRefused> makeTriangles(ConstView<F32Vec3> vertices, ConstView<uint32> indices);
+    fn Result<SharedShapeId, PhysicsRefused> makeTriangles(View<const F32Vec3> vertices, View<const uint32> indices);
 
     // A body that never moves, of `shape`, at `position` turned by `rotation`, in `collisionLayer`, or refused: no
     // room, or a shape it cannot hold.

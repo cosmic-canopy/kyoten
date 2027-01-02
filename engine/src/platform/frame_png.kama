@@ -12,7 +12,7 @@ export { writePng };
 extern "kyoten_frame.h";
 
 @compileFor(ARCH_WASM32)
-extern fn int32 kyoten_frame_print(UnsafeConstPtr<uint8> pixels, int32 width, int32 height, UnsafeConstPtr<cchar> path);
+extern fn int32 kyoten_frame_print(UnsafePtr<const uint8> pixels, int32 width, int32 height, UnsafePtr<const cchar> path);
 
 @compileFor(!ARCH_WASM32)
 unsafe fn bool writePng(const ref Image image, const ref string path) {
