@@ -1584,7 +1584,7 @@ laid out c5:
      changed since item 0's commits but window's; then `@kama/graphics` 0.3.0 (`07fa5fe`), the same way. `const-rules` is merged
      into `main` in gpu, imagediff and graphics, so work there starts from `main`. A fresh program naming graphics 0.3.0 builds
      from the registry alone, natively and for the web, on the released kama as it is downloaded. **So the Windows box's port can
-     move:** its locks can name all six. **`@kama/audio` 0.2.0 is not published:** every case passes on 0.10.0 (`ecd2f1e`), but sfx's web code was 148 and 171 B
+     move:** its locks can name all six. **`@kama/audio` 0.2.0 is not published:** every case passes on 0.10.0 (`0710112`), but sfx's web code was 148 and 171 B
      over its records, since recorded with the reason, so the owner is asked. Nothing of kyoten's names it until then but by its
      override.
      **Then the surfaces on Linux and macOS,** the branch `gpu-11-mac` of each, which holds its `gpu-11-linux` whole (§ The
