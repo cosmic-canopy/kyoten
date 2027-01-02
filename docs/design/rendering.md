@@ -9162,3 +9162,56 @@ the chat that day.
         shows it in a picture.
     - **Checked:** natively on the 4090 and lavapipe, and in the pinned Chrome for Testing and Firefox, debug and release;
       on kama 0.10.0 (`13895f30`) natively; and the 92 sample models, 139 SAME and 53 DEPARTS as before.
+- **2027-01-02, the owner: how a program goes through a model, and what `userData` holds** (each asked "is that the
+  production answer?", told yes with its limits, and approved with the session's plan; then, of what a kind's loop hands
+  out, "is that the production grade kama solution?", told no, and "The handle, as a stopgap"). GFX-30's second part,
+  in `@kama/graphics`.
+  - **Going through a tree is a loop under three.js's names,** `foreach (… in model.traverse())`, where three.js takes a
+    callback, and a loop for each kind hands a node out as that kind. Unity's `GetComponentsInChildren<T>`, Godot's
+    `find_children`, Babylon's `getChildMeshes` and a Bevy query each find nodes by kind so.
+    - **What a kind's loop hands out is a handle used as the mesh it is, and it is a stopgap:** `foreach (FoundMut<Mesh> m
+      in model.meshesMut())`, and `Found<Mesh>` from `meshes()`. It keeps its node alive, may be kept past the loop, and goes
+      where a function takes a `ref Mesh`. Inside is a raw pointer to the mesh, the library's own.
+    - **What replaces it is a `Shared<Mesh>`,** which C++'s `dynamic_pointer_cast` and Rust's `Rc::downcast` give of a base's
+      handle. kama cannot make one of a `Shared<Object3D>`, and what it has scheduled, KR-314, answers a borrow, so the
+      handle is asked for beside it (KY-14). Then each loop names `Shared<Mesh>` in place of `FoundMut<Mesh>`, a breaking change
+      the compiler points at.
+    - **Passed over:** the plan's `foreach (ref Mesh m in model.meshesMut())`, which kama refuses, as a loop lends a `ref` only
+      over what has a place of its own. Two lines do it, `MeshList all = model.meshesMut();` and then the loop
+      (`.scratch/gfx30b/lend/lend.kama`), and need no change later, but a mesh found so cannot be kept, as a program does that
+      finds one at load and moves it each frame. And waiting for kama, which has no date.
+  - **`userData` holds a JSON value,** std's `JsonValue`, filled from a glTF file's `extras`, as three.js's and Godot's do.
+    **Typed data is kept in the program's own table, by the node's `id`,** never used again, as Bevy and Filament key
+    theirs by entity. Proved: a program that never calls `userData` carries none of the JSON code, the cube's wasm being
+    868,124 B with those methods emptied and without.
+  - **Settled with them, for the owner to object to:**
+    - `clone()` copies the children too, as three.js's, and shares geometries and materials (the owner, 2026-11-11);
+      `cloneWithoutChildren()` is three.js's `clone( false )`, the package having no default parameters;
+    - the world-space helpers read where things are now, `lookAt` and `rotateOnWorldAxis` with them, which read the last
+      render's before, wrong for a node just moved or never drawn;
+    - a tree changed inside a loop over it is safe. three.js's `traverse` throws when its callback takes a child out (run
+      on r188);
+    - r188's own copy of a node's name in `userData.name` is left out, as `name()` is there; its `pivot`, its `added` and
+      `removed` events, `layers` and `renderOrder`, and hiding by a material are left out too, each in the SPEC.
+  - **Built** (kama-graphics `ec40a88`, on the branch `gfx-30`): `visible`; `parent`, `removeFromParent`, `clear`, `attach`, `clone`; `traverse`,
+    `traverseVisible`, `traverseAncestors` and six loops by kind; the world-space helpers; the moves along an axis; `up`, `id`
+    and `userData`; and the loader's `extras`, for what becomes a node.
+    - **A hidden node gives its records up,** as a removed one does, so what is hidden costs a view nothing. Its world
+      matrix is kept.
+    - **For a node held only as a `Shared<Object3D>`** there are `addTo`, `attachTo` and `cloneOf`, as kama has no method on
+      a contract that knows its handle (KR-395's step 3). `NodePart.add` went with it, and `add` is called on a handle, never
+      on a `ref Group`: two changes a program meets, in the CHANGELOG.
+    - **What it costs,** on this box, release: 48 B a node, 272 for a `Group`; making 10,000 nodes 0.88 ms where it took
+      0.78; drawing 10,000 that stand still, and moving all of them, as before. Hiding or showing all 10,000 and drawing:
+      1.7 ms. Going through 10,000 takes 0.22 ms, or 0.23 by kind; copying them 2.2 ms. The cube's web code is 1,380 B
+      more, 268,490 B to 269,870, and 270,328 on kama 0.10.0, the branch's pin.
+    - **Held by** 42 new cases, every number r188's own, run under node, the loader's `extras` against r188's `GLTFLoader` on
+      the same file, and `visible` by frames: each kind of node hidden in turn, byte for byte the scene without it. And by
+      96 mutations, each caught, 13 of them once a case was sharpened: what a flattened node or parent does to `lookAt`,
+      `attach` and a direction; a copy's `userData`, world matrix, quaternion and lens; a node taken out of a read-only
+      loop; a child held only as an `Object3D` finding itself; an instance set again once shown; and a node drawn after an
+      unchanged hidden one.
+    - **Checked:** natively on the 4090 and lavapipe, and in the pinned Chrome for Testing and Firefox, debug and release;
+      natively on kama 0.10.0 (`13895f30`), and on 0.10.23 (`07fb8906d`) with `@kama/gpu`'s callbacks mended (FIRST-SLICE § The
+      Linux box); the 92 sample models, 139 SAME and 53 DEPARTS as before; and the package's whole gate, red for the cube's
+      picture of WARP's alone, which its first part waits on.

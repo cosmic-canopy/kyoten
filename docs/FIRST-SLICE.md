@@ -1590,14 +1590,19 @@ laid out c5:
      0.10.0, is recorded with the reason. Nothing of kyoten's names 0.2.0 but by its override until the registry serves it.
      **Then the surfaces on Linux and macOS,** the branch `gpu-11-mac` of each, which holds its `gpu-11-linux` whole (§ The
      Linux box, and the Mac's second session of 2027-01-01): kama-gpu's merged and published as 0.1.4, then kama-graphics', whose
-     tests ask for it. **Then the ambient light,** kama-graphics' branch `gfx-30`, off its `gpu-11-linux` (§ The Linux box).
+     tests ask for it. **Then the ambient light and the node helpers,** kama-graphics' branch `gfx-30`, which holds its
+     `gpu-11-mac` and 0.3.0's `main` whole (§ The Linux box). **It publishes as 0.4.0,** since `add` is no longer called on a
+     `ref Group` and `NodePart.add` is gone.
+     **Before kama's next release after 0.10.0, `@kama/gpu` must change:** 0.1.3 as published does not build on 0.10.20 or
+     later, and its `>=0.9.1523` lets such a kama take it. The fix is small and tried (§ The Linux box, GFX-30's second
+     part), and 0.1.4 is the version to carry it.
      **Just before it merges, two machines each redraw pictures on that branch,** look at each and push them
      to it, which the Linux box cannot do (the owner, 2027-01-01, "Windows box and Mac"):
      - **the Windows box: `tools/update-goldens.sh`,** for WARP's `light-ambient`, `light-units`, `material-standard`,
        `material-unlit`, `exposure` and `nodes-override`, and the cube's `warp.png`. No other may move. kyoten's rendering.md
        § Decided, 2027-01-01, says what each should show: a metal's dark faces take its colour, and the rest brighten a little.
-       **Its gate may find the cube's web code about 235 B over the record,** 268,139 B, which was measured on Linux: the tree
-       before it measured 265,192 B there and 265,427 B on Windows. That much is the host's, recorded with that reason;
+       **Its gate may find the cube's web code about 235 B over the record,** 270,328 B, which was measured on Linux: the tree
+       before the ambient light measured 265,192 B there and 265,427 B on Windows. That much is the host's, recorded with that reason;
      - **the Mac: the same script,** for the cube's `swiftshader-arm64.png` alone, and its tests' SwiftShader goldens, which
        the Linux box wrote, must match.
   5. **kyoten: the port is on its own branch `const-rules`,** on kama 0.9.1523, its `.siblings` naming the packages' commits
@@ -9426,8 +9431,26 @@ commit:
     tests on both drivers; `pics.py <page.log> <tree>` lays moved pictures beside the old ones; `fill.py <tree>` turns
     `examples/instances` into a lit box filling the frame, for the GPU's time a pixel. `muts.sh` runs mutations in four
     worktrees under Xvfb: with no display two window cases fail unmutated, and every mutation then reads as caught.
+- **Everyday three.js's second part, `visible` and the node helpers** (GFX-30; 2027-01-02, `ec40a88` on the same branch,
+  `46dbaea` with `gpu-11-mac` and 0.3.0's `main` merged into it, so both merges are met). The two questions it waited on are
+  answered, and what it does, what it leaves out and what it costs are rendering.md § Decided, that day's entry.
+  - **The loops by kind hand out a stopgap,** `FoundMut<Mesh>`, by the owner's choice, until kama makes a `Shared<Mesh>` of a
+    `Shared<Object3D>` (KY-14, asked there).
+  - **Two changes a program meets,** kyoten's port among them: `add` is called on a `Shared<Group>`, never on a `ref Group`,
+    and `object.nodeMut().add(object: child)` is `addTo(parent: object, object: child)`. No code of kyoten's or of its games
+    does either today.
+  - **No picture moved,** so it waits for no machine but those its first part waits for.
+  - **KY-115 and KY-116 are filed from it,** and KY-58 and KY-14 brought up to date.
+  - **Found on the way: `@kama/gpu` does not build on kama 0.10.20 or later,** and with it no package that draws. kama's KR-817
+    says no function is null, and refuses `@generate(zero)` on the ten records of `webgpu.gen.kama` that hold a callback.
+    **The fix is small and tried:** each such field an `Optional<…Callback>`, which `tools/wgpugen` would write. With it
+    `@kama/gpu` checks on 0.9.1523 and on 0.10.23, and `@kama/graphics`' tests pass natively on 0.10.23, debug and release
+    (`.scratch/gfx30b/gpu-opt`). Its `"kama": ">=0.9.1523"` lets such a kama take it, so it is fixed in a version
+    published before kama's next release after 0.10.0, 0.1.4 if it can. Unclaimed.
+  - **To run again here:** `.scratch/gfx30b/ck.sh` checks the library and its tests, `K=` another compiler; `r188/run.mjs` and
+    `r188/extras.mjs` print r188's own numbers; `cost/old` and `cost/new` time 10,000 nodes before and after.
 - **Next here,** each the owner's first where it is a decision:
-  1. **Go on with everyday three.js, its second part: `visible` and the node helpers,** item 3 below.
+  1. **Go on with everyday three.js, its third part: every shape three.js has, each held to r188's vertices,** item 3 below.
      - **It goes on the branch `gfx-30`,** or one off it, in `../kama-graphics-linux`, built by `.scratch/kama-dev3-src`
        (0.9.1523) on the checkouts its `kama.local.json` files name. `../kama-graphics` and `../kama-gpu` stay at `.siblings`'
        commits, as kyoten builds on them.
@@ -9458,10 +9481,8 @@ commit:
      day's entry, from the audit against r188, research/graphics.md § 13), all in kama-graphics:
      - **its rows are in and it is claimed** (`20f94d8` on `main`, and on `gfx-30`). "Images" there says planned and is built:
        it takes cases under its name, `images: …`, and its budget;
-     - **its first part, ambient light, is built** (above);
-     - **then the slice's other parts in order,** `visible` and the node helpers first, with two questions for the owner as
-       their part comes up: what `traverse` and `clone` are where a method cannot hand back the `Shared` that holds its
-       object (KY-58, kama's KR-395), and what `userData` holds, with no untyped value;
+     - **its first two parts, ambient light, and `visible` and the node helpers, are built** (above);
+     - **then the slice's other parts in order,** the shapes first;
   4. **then the track's second rung, culling in compute,** writing the list the draws read now (rendering.md § Decided,
      2026-12-29, the track, and 2026-12-30, what a renderer built on `@kama/gpu` 0.1.2 must know). **Its questions
      are the owner's, and may be asked and recorded while this box waits,** the first two read for at source in the
@@ -9477,7 +9498,7 @@ commit:
   6. **on the Mac beside the next publish, Safari's run** of kama-image's `imagetests --page`: Safari has no headless
      mode, and Apple's own library decodes a JPEG there, so a sound file's pixels may differ by a little, which is then
      a question for the owner;
-  7. **the other 92, held at `gfx-30`'s `b44cfb3`,** every line as the run before it, 139 SAME and 53 DEPARTS: due again once the
+  7. **the other 92, held at `gfx-30`'s second part,** every line as the run before it, 139 SAME and 53 DEPARTS: due again once the
      loader moves, `node .scratch/kg-tools/corpus/run92-gfx30.mjs` once its probe, `.scratch/gfx30/probe`, is rebuilt;
   8. **CI, read before the rest:** kama-graphics' run 53168881063 on `10494c8`, the Windows box's claim on top of
      `db67e35`, is green on all three machines, the fix's own proof, Windows, among them. kyoten's, green at `f6cd906`,
