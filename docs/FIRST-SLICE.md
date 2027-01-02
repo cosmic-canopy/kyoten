@@ -1581,9 +1581,10 @@ laid out c5:
   4. **Published from the Mac on 2027-01-02, on kama 0.10.0,** each with its whole gate passed there and its CI green on Linux,
      Windows and macOS: `@kama/window` 0.1.1 (`c444067`, macOS's window handle with it), `@kama/image` 0.1.5 (`19f9cc1`),
      `@kama/jolt` 0.1.5 (`695960d`), `@kama/imagediff` 0.1.1 (`0063cb8`) and `@kama/gpu` 0.1.3 (`70fdcf1`), each tagged, no source
-     changed since item 0's commits but window's. `const-rules` is merged into `main` in gpu, imagediff and graphics, so work
-     there starts from `main`. **`@kama/graphics` 0.3.0 is at `07fa5fe`,** its whole gate passed, and is published once its CI is
-     green. **`@kama/audio` 0.2.0 is not published:** every case passes on 0.10.0 (`47f90ee`), but sfx's web code was 148 and 171 B
+     changed since item 0's commits but window's; then `@kama/graphics` 0.3.0 (`07fa5fe`), the same way. `const-rules` is merged
+     into `main` in gpu, imagediff and graphics, so work there starts from `main`. A fresh program naming graphics 0.3.0 builds
+     from the registry alone, natively and for the web, on the released kama as it is downloaded. **So the Windows box's port can
+     move:** its locks can name all six. **`@kama/audio` 0.2.0 is not published:** every case passes on 0.10.0 (`47f90ee`), but sfx's web code was 148 and 171 B
      over its records, since recorded with the reason, so the owner is asked. Nothing of kyoten's names it until then but by its
      override.
      **Then the surfaces on Linux and macOS,** the branch `gpu-11-mac` of each, which holds its `gpu-11-linux` whole (§ The
@@ -3473,11 +3474,10 @@ macOS halves; the owner's plan approved). **A game opens its own window on a Mac
 - **The next session starts here, on the website.** The owner's Cloudflare steps are done (2027-01-02): `.env` holds the four
   values, on this Mac, and is never printed; that the two GitHub secrets are there is theirs to say, and is asked before the
   first deploy. [design/website.md](design/website.md) § What the owner sets up once has the steps.
-  - *0. Publishing is not the next session's:* the session before it is still open and does all of it, in the packages'
-    repositories and kama-registry, which the next one leaves alone until this line says it is done. It changes kyoten only
-    from a worktree of its own, `../kyoten-publish`, so this checkout is the website's. **The owner approved `@kama/gpu`, `@kama/imagediff` and `@kama/graphics` too** (2027-01-02), each if its whole gate passes on kama
-    0.10.0, in § Next's order: gpu 0.1.3 and imagediff 0.1.1, then graphics 0.3.0, each from `const-rules` merged into `main`.
-    The Windows box's port waits on them. `gpu-11-mac` of gpu and graphics follows as gpu 0.1.4, and that one is asked about.
+  - *0. Publishing is done* (2027-01-02), but for `@kama/audio` 0.2.0, which waits for the owner's word and stays with the
+    session before (§ Next, item 4, has the versions and commits). That session changes kyoten only from a worktree of its own,
+    `../kyoten-publish`, so this checkout is the website's. `gpu-11-mac` of gpu and graphics, a game's own window on a Mac and on
+    Linux, follows as gpu 0.1.4, and that one is asked about.
   - *1. The website, KYR-39:* it waits for nobody. **The owner sees it on this Mac first, and nothing is provisioned or deployed
     before they have and say so** (2027-01-02: "I will want to see a preview of the site local before we deploy anything").
     kama's `tools/site` is the start, with `site/`, `provisioning/pages/` and `deploy-site.yml`. **To ask first:** what the home
