@@ -1596,11 +1596,12 @@ laid out c5:
      build on 0.10.20 or later, and a project whose lock names it takes 0.1.4 with `kama pkg update`. Each of the other six,
      as published (audio as it is ready), checks, builds its tests natively and for the web, and passes them natively there,
      but for one case of `@kama/graphics` 0.3.0's, which held Linux to having no surface and is turned on its `main`.
-     **Then the ambient light and the node helpers,** kama-graphics' branch `gfx-30`. It is rebased on that `main` into three
-     commits on the Linux box (the local branch `gfx-30-next`, `1e77bbf`), its tree `gfx-30`'s with gpu 0.1.4, and every leg
-     passes there; the branch on GitHub is still the one before. **It publishes as 0.4.0,** since `add` is no longer called
-     on a `ref Group` and `NodePart.add` is gone. It is the one branch kept, since `main`'s CI would be red until the
-     pictures below are redrawn.
+     **Then the ambient light and the node helpers,** kama-graphics' branch `gfx-30`: three commits on that `main`
+     (`1e77bbf`), rebased and force-pushed on 2027-01-02 at the owner's word, over the one with merges in it. **A checkout
+     that has the old one takes the new with `git fetch` and `git checkout -B gfx-30 origin/gfx-30`,** never a pull, which
+     would merge the two. **It publishes as 0.4.0,** since `add` is no longer called on a `ref Group` and `NodePart.add` is
+     gone. It is the one branch kept, since `main`'s CI would be red until the pictures below are redrawn. Once they are, it
+     is rebased on `main` and pushed there.
      **Just before `gfx-30` merges, two machines each redraw pictures on that branch,** look at each and push them
      to it, which the Linux box cannot do (the owner, 2027-01-01, "Windows box and Mac"):
      - **the Windows box: `tools/update-goldens.sh`,** for WARP's `light-ambient`, `light-units`, `material-standard`,
@@ -9424,10 +9425,10 @@ commit:
     driver alone for its leg, and is left unset for the 4090's: naming NVIDIA's hides lavapipe, and the cases of a
     fallback adapter fail.
 - **Everyday three.js's first part, ambient light as r188 has it** (GFX-30, claimed on kama-graphics' `main`, `20f94d8`;
-  2027-01-01, on its branch `gfx-30`, `21a77d3`, off `gpu-11-linux`). A metal under ambient light alone shows its colour, and an
+  2027-01-01, on its branch `gfx-30`, `a479fc4`). A metal under ambient light alone shows its colour, and an
   occluded surface darkens as r188's. What it is held to, the two places it leaves r188 and what it costs are rendering.md
   § Decided, that day's entry.
-  - **It waits for two machines' pictures** before it merges, after `gpu-11-linux` (§ Where it stands' Next, item 4).
+  - **It waits for two machines' pictures** before it goes on `main` (§ Where it stands' Next, item 4).
   - **The hello cube and the FPS demo will look different once kyoten takes this version,** after its own port (KYR-107): their
     default makeup sets an ambient light of 0.5. Their goldens are looked at and written again then, and their web code
     recorded, about 2.9 KB more each.
@@ -9436,9 +9437,9 @@ commit:
     tests on both drivers; `pics.py <page.log> <tree>` lays moved pictures beside the old ones; `fill.py <tree>` turns
     `examples/instances` into a lit box filling the frame, for the GPU's time a pixel. `muts.sh` runs mutations in four
     worktrees under Xvfb: with no display two window cases fail unmutated, and every mutation then reads as caught.
-- **Everyday three.js's second part, `visible` and the node helpers** (GFX-30; 2027-01-02, `ec40a88` on the same branch,
-  `46dbaea` with `gpu-11-mac` and 0.3.0's `main` merged into it, so both merges are met). The two questions it waited on are
-  answered, and what it does, what it leaves out and what it costs are rendering.md § Decided, that day's entry.
+- **Everyday three.js's second part, `visible` and the node helpers** (GFX-30; 2027-01-02, `1e77bbf` on the same
+  branch). The two questions it waited on are answered, and what it does, what it leaves out and what it costs are
+  rendering.md § Decided, that day's entry.
   - **The loops by kind hand out a stopgap,** `FoundMut<Mesh>`, by the owner's choice, until kama makes a `Shared<Mesh>` of a
     `Shared<Object3D>` (KY-14, asked there).
   - **Two changes a program meets,** kyoten's port among them: `add` is called on a `Shared<Group>`, never on a `ref Group`,
@@ -9467,10 +9468,10 @@ commit:
   1. **Go on with everyday three.js, its third part: every shape three.js has, each held to r188's vertices,** item 3 below.
      - **It goes on kama-graphics' `main`,** rebased before each push (the owner, 2027-01-02), and not on `gfx-30`: a shape is
        vertices alone, so it moves no picture and waits for no machine. The worktree is `../kama-graphics-linux`, on a detached
-       head at `main`, every package from the registry; push with `git push origin HEAD:main`. `KAMA` for the scripts in
-       `.scratch/gfx30` and `.scratch/gpu11`, whose own default is 0.9.1523, is the pin, 0.10.0, `.scratch/kama-dev5-src`, and the
-       newest checked is 0.10.26, `.scratch/kama-dev7-src`. `../kama-graphics` and `../kama-gpu` stay at `.siblings`' commits, as
-       kyoten builds on them.
+       head at `main`, every package from the registry; push with `git push origin HEAD:main`. The scripts in
+       `.scratch/gfx30`, `.scratch/gfx30b` and `.scratch/gpu11` run on the pin, 0.10.0, `.scratch/kama-dev5-src`, and the newest
+       checked is 0.10.26, `.scratch/kama-dev7-src`. The mutation worktrees, `kg-mut` to `kg-mut4`, are clean at `main`.
+       `../kama-graphics` and `../kama-gpu` stay at `.siblings`' commits, as kyoten builds on them.
      - **Claim it first,** in kama-graphics' ROADMAP row of GFX-30, pushed on its own.
      - **What it is: fourteen shapes,** FEATURES' row "Primitive shapes" (`geometry-primitives`), whose box is built: plane,
        circle, ring, sphere, cylinder, cone, capsule, torus, torus knot, and the polyhedra, which are any (`PolyhedronGeometry`),
@@ -9482,12 +9483,15 @@ commit:
      - **Where the code goes:** beside `BoxGeometry` in `src/geometry.kama`, which shows the form, a `type resource` that
        implements `Geometry`, keeps its parameters and hands out `buffers()`; its cases are in `tests/src/parts.kama`. The file
        has 1,109 lines, so a file of their own is worth a look first.
-     - **What to measure before choosing:** r188 works in float64 and rounds to float32 as it stores, and the box here works in
-       float32. Sines and cosines make the two differ in the last bits, and a system's own `sin` may differ from another's, so
-       find what holds on Linux, Windows, macOS and the web before saying how near "r188's vertices" is.
-     - **One question for the owner, asked with what the peers do read at source:** how a program names the parameters three.js
-       leaves to defaults, which kama has none of. `BoxGeometry` has `make(width:, height:, depth:)` and
-       `withSegments(…)`. A sphere has seven and a cylinder eight, an arc's start and length among them.
+     - **Work in float64 and round as it is stored,** as r188 does: measured, its sines and cosines are then r188's to the last
+       bit on Linux and on wasm, where in float32 two thirds are not (research/graphics.md § 14). So a case holds the
+       stored bytes themselves, and CI's first run says whether Windows and macOS agree.
+     - **Ask the owner first, before any code: how a program names what three.js leaves to defaults,** which kama has none of.
+       A sphere has seven parameters and a cylinder eight. The peers are read (research/graphics.md § 14). Recommended, and the
+       production answer: **`SphereGeometry.make(radius:)` for the everyday shape, and one value with defaults for the rest,**
+       `SphereGeometryOptions`, its public fields three.js's names, as Bevy, Babylon.js, PlayCanvas and Godot do and as
+       `RendererOptions` does here. The other way is more constructors, `withSegments(…)` as the box has and one for arcs, where
+       an arc's call names all seven. Asked with it: whether the box takes the same form, its `withSegments` kept or gone.
      - **Done:** each shape's case held to r188's numbers, red first; the cube's web code unmoved, since a shape nobody names
        costs nothing; SPEC, FEATURES, CHANGELOG. `examples/gallery`, which draws them all, is the whole of GFX-30's.
      - **`.kama-pin/` is rebuilt, and every checkout brought level, once kyoten's own port is merged;**

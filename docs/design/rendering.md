@@ -9126,7 +9126,7 @@ the chat that day.
       GFX-2's transparency; the shader functions and the slots; a geometry changed in place; then what the cube's rows
       left in no slice, ACES and Reinhard, SMAA and FXAA, and bump maps;
     - Gaussian splats, WebP and AVIF images, and copies between textures are rows a program asks for, in no slice.
-  - **Built: ambient light reflected and occluded as r188 has it** (kama-graphics `b44cfb3` and `21a77d3`, 2027-01-01,
+  - **Built: ambient light reflected and occluded as r188 has it** (kama-graphics `3d51e85` and `a479fc4`, 2027-01-01,
     on the branch `gfx-30`, off `gpu-11-linux`): GFX-30's first part, in `PhysicalLightingModel.indirect`, so in every `MeshStandardMaterial`.
     - **What a surface reflects:** the radiance times what a dielectric's lobe and a metal's reflect, mixed by the metalness,
       r188's `EnvironmentBRDF_MultiScattering` now one shader function for both. A metal under ambient light alone, black
@@ -9155,7 +9155,7 @@ the chat that day.
       so about 0.009 and 0.023 ms of a 4K frame. At 4K with 4x the two took the same, 0.12 ms, the samples' writing hiding
       it. `examples/instances` was to be timed and draws unlit materials alone, which this leaves as they were.
     - **Held by** a float64 reference that agrees with what r188 itself drew here on 13 surfaces within 0.0002, and the
-      drawn cases on it, 17 red before the change; and 45 mutations, each caught, three once a case was added (`21a77d3`):
+      drawn cases on it, 17 red before the change; and 45 mutations, each caught, three once a case was added (`a479fc4`):
       - a reflectance at grazing other than 1, which the library never asks for and a program may;
       - an occluded black surface, never darkened below its occlusion;
       - the number raised to a power held at 0, held in the WGSL: a power of a number below 0 is undefined, and no GPU here
@@ -9193,7 +9193,7 @@ the chat that day.
       on r188);
     - r188's own copy of a node's name in `userData.name` is left out, as `name()` is there; its `pivot`, its `added` and
       `removed` events, `layers` and `renderOrder`, and hiding by a material are left out too, each in the SPEC.
-  - **Built** (kama-graphics `ec40a88`, on the branch `gfx-30`): `visible`; `parent`, `removeFromParent`, `clear`, `attach`, `clone`; `traverse`,
+  - **Built** (kama-graphics `1e77bbf`, on the branch `gfx-30`): `visible`; `parent`, `removeFromParent`, `clear`, `attach`, `clone`; `traverse`,
     `traverseVisible`, `traverseAncestors` and six loops by kind; the world-space helpers; the moves along an axis; `up`, `id`
     and `userData`; and the loader's `extras`, for what becomes a node.
     - **A hidden node gives its records up,** as a removed one does, so what is hidden costs a view nothing. Its world

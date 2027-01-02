@@ -822,3 +822,28 @@ has none; the field of view in radians; an aspect that follows its target.
 
 **What the owner made of it,** the same day, is in rendering.md § Decided, 2027-01-01: ambient light as r188's, a row for
 each thing missing, and the everyday ones before the culling in compute and the product viewer.
+
+## 14. Every basic shape: how the peers name what three.js defaults, and r188's numbers
+
+Read on 2027-01-02 for GFX-30's third part, in `.scratch/peers/shapes-2027-01-02/` on the Linux box.
+
+**How a program sets a shape's many parameters,** of which most programs set one or two:
+
+| Who | A cylinder | Source |
+|---|---|---|
+| three.js r188 | eight positional parameters, each with a default | `CylinderGeometry.js` |
+| Bevy 0.20.1 | a struct of public fields with defaults, `CylinderMeshBuilder` (`resolution: 32`, `segments: 1`, `caps: true`); a `Sphere` made by its radius alone becomes a mesh | `primitives/dim3/cylinder.rs:23` to `:53` |
+| Babylon.js 9.40.0 | one `options` object, a missing field its default | `cylinderBuilder.pure.ts:31`, `:48` to `:61` |
+| PlayCanvas 2.25.0 | one `opts` object, a missing field its default | `cylinder-geometry.js:63` |
+| Godot 4.8 | a resource whose properties have defaults, `CylinderMesh` | `primitive_meshes.h:200` to `:206` |
+| Unity's ProBuilder (`master` that day) | each parameter given in the call, `GenerateCylinder(pivotType, axisDivisions, radius, height, heightCuts, …)` | `ShapeGenerator.cs:666` |
+
+So four of the six hold them in one value whose fields have defaults. The `@kama` packages already do so wherever there are
+many: `RendererOptions`, `WindowOptions`, `DeviceOptions`, Jolt's `BodyCreationSettings`.
+
+**r188's vertices can be met to the last bit,** measured on Linux natively and on wasm under node (kama 0.10.0,
+`.scratch/gfx30c/trig/`): the sine and cosine of every step of a circle cut in 3 to 96, 9,494 values.
+- Worked in float64 and rounded as it is stored, as three.js works: every value is r188's, on both.
+- Worked in float32, as `BoxGeometry` is today: 6,121 natively and 6,134 on wasm are not, by up to 5.5e-7, and the two do
+  not agree with each other.
+- Not measured: Windows and macOS, whose own `sin` may round another way. The package's CI says so on its first push.
