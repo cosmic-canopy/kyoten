@@ -54,6 +54,25 @@ Everything below is in the kama repo, and works today:
 8. **Secrets and ownership.** Who holds the Cloudflare tokens, where `.env` lives, and which repository secrets CI
    needs.
 
+## What the owner sets up once
+
+The site's token is its own, not kama's (the owner asked on 2027-01-02, and a separate one is the recommendation): it
+cannot touch kama-lang.org's DNS or the registry's tarballs, and can be replaced alone. Pages' permission is given for a
+whole account, so it does reach kama's Pages project. Nobody pastes it in a chat or in a commit.
+
+1. **The two IDs.** Cloudflare's dashboard, the domain kyotenengine.com, *Overview*, the *API* box at the side: copy
+   **Account ID** and **Zone ID**.
+2. **The token.** The profile icon, *My Profile*, *API Tokens*, *Create Token*, then *Create Custom Token*, *Get started*:
+   - the name `kyotenengine.com site`;
+   - *Permissions*, two rows: **Account, Cloudflare Pages, Edit**, and **Zone, DNS, Edit**;
+   - *Account Resources*: **Include**, the account that holds the domain;
+   - *Zone Resources*: **Include, Specific zone, kyotenengine.com**;
+   - *Continue to summary*, *Create Token*, and copy it. It is shown once.
+3. **On the machine that provisions,** in kyoten's folder: `cp .env.example .env`, then fill in the four values, the
+   Account ID in two of them. Git ignores `.env`.
+4. **On GitHub,** `cosmic-canopy/kyoten`, *Settings*, *Secrets and variables*, *Actions*, *New repository secret*, twice:
+   `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, the same values.
+
 ## Decided
 
 - **2026-11-01, the owner: deferred past the first slice** when the spike was narrowed

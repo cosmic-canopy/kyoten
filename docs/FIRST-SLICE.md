@@ -3462,12 +3462,30 @@ macOS halves; the owner's plan approved). **A game opens its own window on a Mac
   cannot have it, and a build gives every Objective-C file the same flags.
 - **The screen locked itself mid-session,** and a locked Mac shows no window, so `@kama/gpu`'s and `@kama/graphics`' gates need
   one that is not (AGENTS.kyoten.md § Build, On macOS). An example's run of `--frames` waited for ever on it, and now ends.
-- **The next session starts here:**
-  - *Publishing, as above,* what of it is left: each package's index at registry.kama-lang.org says what is out. `@kama/audio`'s
-    open KAUD repros answer on 0.10.0 as they did on 0.9.1523.
-  - *Then `gpu-11-mac` of each package,* as § Next's item 4 has it, asked about first.
-  - *Then pads,* once kama answers KY-114: `tools/vendor-sdl.sh` in kama-window gains a macOS half, its GameController driver on.
-  - *`@kama/audio`'s own Next* is as the session before left it.
+- **The owner gave this Mac new work** (2027-01-02), since kyoten has four machines now, a second Mac among them: **the website,
+  publishing, `kyoten new` and a basic HUD** (KYR-39, KYR-30 and KYR-16's first part, each claimed as the *Mac Mini*'s, the two
+  features ahead of slice B), so that games can start. `@kama/audio`'s next steps wait. The marketplace is another machine's.
+- **The next session starts here,** and its plan opens with what the owner does, each step repeated in full from
+  [design/website.md](design/website.md) § What the owner sets up once, since they asked to read it there (2027-01-02):
+  - *0. Publishing, what is left of it:* registry.kama-lang.org says what is out, and this entry what was done last. **The owner
+    approved `@kama/gpu`, `@kama/imagediff` and `@kama/graphics` too** (2027-01-02), each if its whole gate passes on kama
+    0.10.0, in § Next's order: gpu 0.1.3 and imagediff 0.1.1, then graphics 0.3.0, each from `const-rules` merged into `main`.
+    The Windows box's port waits on them. `gpu-11-mac` of gpu and graphics follows as gpu 0.1.4, and that one is asked about.
+  - *1. The website, KYR-39:* it waits for nobody, and the page is built and looked at before any credential is needed.
+    kama's `tools/site` is the start, with `site/`, `provisioning/pages/` and `deploy-site.yml`. **To ask first:** what the home
+    page says and shows, the FPS demo live on it among the choices (1.4 MB of web code, and its models and sounds); which
+    subdomains exist on day one; and how the site looks. Getting started is written once `kyoten new` exists.
+  - *2. `kyoten new`, KYR-30,* once the `const-rules` port is on `main`, since both change `tools/kyoten`: it writes
+    `templates/hello-cube` out as a game. **To ask:** how a game outside kyoten's checkout finds the engine and the five
+    packages before the engine is on the registry (KYR-37), which today's path dependency does not answer.
+  - *3. The HUD, KYR-16's first part,* its questions asked before any code: text, a crosshair and a menu. `@kama/ui` 0.6.1
+    (`../kama-ui`) draws one set of documents as the page's DOM on the web and through RmlUi natively, on kama 0.9.1073, so it
+    needs the const rules' port; and web-and-native question 3 decided kyoten's own native renderer in place of RmlUi, so
+    RmlUi would be a stopgap, and is asked about as one.
+  - *4. Pads on a Mac,* once kama answers KY-114: `tools/vendor-sdl.sh` in kama-window gains a macOS half.
+  - **For the owner too:** a GitHub access token is written in the address of 20 repositories on this Mac, kyoten's among them,
+    and one was printed in this session's log. They replace it on GitHub, and the session then takes it out of each address, the
+    keychain giving the new one.
 
 **The Mac's session of 2027-01-01** (`@kama/audio`: what kama 0.9.1523 costs it, then its AUD-30, step 7g, several listeners and
 sounds fixed to the head; the owner's plan approved, and two questions answered). **Two players are heard on one pair of speakers.**

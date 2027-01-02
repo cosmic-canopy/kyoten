@@ -22,3 +22,12 @@ examples/games/
 # The pinned kama compiler: a copy kyoten builds with, made from a clean clone of kama at the commit .kama-version
 # names (AGENTS.kyoten.md § Build). Each machine makes its own; ../kama is rebuilt as it develops.
 .kama-pin/
+
+# Secrets: kyotenengine.com's Cloudflare token (.env.example says what goes in it), and OpenTofu's state, which may hold
+# them too. This repository is public.
+.env
+.env.*
+!.env.example
+**/.terraform/
+*.tfstate
+*.tfstate.*
