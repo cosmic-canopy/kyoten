@@ -428,3 +428,15 @@ stay outside the spike, with their roadmap rows.
     pointed at FFD and the-mallow-man, which never met the question: both read pads through GLFW, with no udev and no
     rumble, as `@kama/window` chose not to (its WIN-4). The other answer, asking each machine that builds a game for
     `libudev-dev`, would make those pads depend on a package somebody forgot. kama-window's AGENTS.window.md item 14.
+- **2027-01-01, built: a surface on an X11 window** (GPU-11's Linux half; `@kama/gpu` 0.1.4, its SPEC and AGENTS.gpu.md
+  item 25). It is made from Xlib's display and window, and Vulkan draws on it. What an X11 window does that Windows' does
+  not was measured first, by a C program on wgpu-native v29.0.1.1, under Xvfb and in a GNOME Shell of its own, on the 4090
+  and on lavapipe:
+  - **The system resizes it behind the program's back:** the next frame is refused as `Outdated`, at once, or is handed
+    over as suboptimal. Configured at a size already stale, it never ends the program.
+  - **Minimised, covered or hidden, it goes on drawing:** an X11 window keeps its size, GNOME keeps a minimised one
+    mapped, and wgpu says `Occluded` on Metal alone. So `NoArea` and `Occluded`, which skip a frame on Windows and macOS,
+    do not come there. Whether a present then waits for a screen's refresh is unmeasured, as a virtual display has none.
+  - **The cube's last frame there is measured against WARP's golden:** FLIP's mean is 0.00096 on the 4090 and 0.0023 on
+    lavapipe (Mesa 25.2.8), under the limit of 0.005, with no pixel above 0.1, the same in debug and release.
+  - **Open, the owner's:** what the cube is held to there, and whether `@kama/window` says an X11 window is minimised.

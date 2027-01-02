@@ -3435,7 +3435,8 @@ sounds fixed to the head; the owner's plan approved, and two questions answered)
   said before the push, to within 2. Its macOS job, which takes two and a half hours, was still going at the readying; the package's
   whole gate passed on this Mac, in both pinned browsers.
 - **The next session starts here:**
-  - *Publishing, once the owner has cut a kama release at 0.9.1523 or later and says so:* window `3ac4fab`, image `27bcd00`, jolt
+  - *Publishing, once the owner has cut a kama release at 0.9.1523 or later and says so:* window `3537978` (the owner,
+    2027-01-01: `main`'s head, so 0.1.1 has the X11 handle and Linux's pads), image `27bcd00`, jolt
     `b47ab17` and audio at `4252515`, as § Next has it. Nothing had been released past 0.9.1392 at this session's end.
   - *Then, or while it is awaited, native windows on macOS* (the owner, 2027-01-01): `@kama/window`'s WIN-12, its Cocoa handle,
     beside the X11 one the Linux box pushed (`d8f892f`), on `main`; then `@kama/gpu`'s GPU-11, its surface on a `CAMetalLayer`,
@@ -9310,6 +9311,21 @@ commit:
     only compiled here, and the browser legs are proved by CI.
   - **To run again here:** `.scratch/win12/t.sh [release]` builds and runs the tests, `.scratch/win12/focus/nested.sh
     <program>` runs one under GNOME on a virtual display, and `.scratch/win12/pad/padmake` makes the kernel's pad.
+- **GPU-11's Linux half, a surface on an X11 window** (2027-01-01, on the branch `gpu-11-linux` of kama-gpu and of
+  kama-graphics, each off its `const-rules`, in worktrees beside them; kama 0.9.1523). What it found and what it is held to
+  are target-platforms.md § Decided, that day's entry:
+  - **`@kama/gpu` 0.1.4** makes it, and its window cases run on Linux: 561 cases on the 4090, 560 on lavapipe and 523 with
+    no display, debug and release, where 524 ran; 8 of 8 mutations caught; its web builds the same bytes as `const-rules`'.
+  - **`@kama/graphics` 0.3.0** changes no library code: its window cases and `examples/cube` run there, 2,278 cases on the
+    4090 and 2,276 on lavapipe, debug and release. Its tests and the cube ask for `@kama/gpu` `^0.1.4`, so the branch
+    merges once 0.1.4 is published.
+  - **Each package's whole gate passed natively,** `@kama/graphics`' on each of the two, and each one's tests page in both
+    pinned browsers, debug and release. Under a GNOME Shell of its own both suites passed, and no window took the focus.
+    Not run: either branch on Windows or macOS, or on CI, which runs on `main` alone.
+  - **To run again here:** `.scratch/gpu11/t.sh [release]` runs `@kama/gpu`'s tests on the 4090, on lavapipe and with no
+    display, and `.scratch/gpu11/gg.sh <tree> [release]` `@kama/graphics`' on both. `VK_ICD_FILENAMES` names lavapipe's
+    driver alone for its leg, and is left unset for the 4090's: naming NVIDIA's hides lavapipe, and the cases of a
+    fallback adapter fail.
 - **Next here,** each the owner's first where it is a decision:
   1. **Wait for the Windows box's KYR-107,** kama's `const` rules in every package, kyoten and both examples at once
      (the owner, 2027-01-01; § Where it stands' Next). **Until it is pushed this box starts nothing in kama-graphics,
@@ -9326,14 +9342,17 @@ commit:
   2. **then native windows on Linux, before the rung** (the owner, 2027-01-01: "I suppose we do linux here and mac does
      mac?"; target-platforms.md § Decided, that day's entry): WIN-12's Linux half and GPU-11's, each claimed by its half,
      with the owner's word for each push:
-     - **the X11 handle and the pads are built and pushed** (above), in the version after `0.1.1`, which is published from
-       the Mac at `3ac4fab`;
-     - **the session starts by reading kama-gpu's origin.** With GPU-23 pushed, **the surface** is next, GPU-11's Linux
-       half, its row claimed first: `gpuseam_create_surface` takes kinds 1 and 5 alone, and wgpu-native has an Xlib source,
-       which `.scratch/win12/surface/` draws through. This desktop is X11 on the 4090, and CI's is Xvfb on lavapipe;
-     - **until then, two things that wait on nothing of the Windows box's:**
+     - **the X11 handle and the pads are built and pushed** (above), in `0.1.1`, which the Mac publishes at
+       `3537978` (the owner, 2027-01-01);
+     - **the surface is built** (above). Left of GPU-11 here: its two branches merged once the packages under them are
+       published, CI's Linux leg read then, and the Steam Deck;
+     - **the hello cube and fps in a window wait for kyoten's own port** (KYR-107), which moves last: then the tool's tests
+       and the gate's cases that hold "no surface here" are turned as the packages' were;
+     - **two things that wait on nothing:**
        - **a real controller,** passed into this VM from virt-manager by the owner, a DualSense if there is one:
-         `.scratch/win12/pad/` has the program that reads it. A few minutes of the owner's time, at a session's start;
+         `.scratch/win12/pad/` has the program that reads it. A few minutes of the owner's time, at a session's start, and
+         not that day (2027-01-01). The owner named friendly-fire-department as the example: it plays well on a Steam Deck,
+         and reads its pads through GLFW, so it says nothing of a DualSense read through SDL;
        - **GLFW's Wayland backend** (kama-window's ROADMAP_DETAIL § WIN-12). This machine lacks `libwayland-dev` and the
          `wayland-scanner` that comes with it, whose install asks for the owner's password. **One question for the owner
          first:** whether the package carries Wayland's and xkbcommon's headers, as it does udev's, or every Linux
