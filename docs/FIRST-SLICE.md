@@ -1589,11 +1589,16 @@ laid out c5:
      differs from it in its changelog's date and two lines of docs alone; sfx's web code, 148 and 171 B over its records on
      0.10.0, is recorded with the reason. Nothing of kyoten's names 0.2.0 but by its override until the registry serves it.
      **Then the surfaces on Linux and macOS** (§ The Linux box, and the Mac's second session of 2027-01-01). **kama-gpu's are
-     on its `main`,** rebased there on 2027-01-02 (`9a4b474`) with a fix for kama's next release, as 0.1.4: **ready to publish at `e5a4c67`,** its CI green on
-     Linux, Windows and macOS. Then kama-graphics', its branch `gpu-11-mac`, whose tests ask for 0.1.4. **Then the
-     ambient light and the node helpers,** kama-graphics' branch `gfx-30`, which holds its `gpu-11-mac` and 0.3.0's `main`
-     whole (§ The Linux box). **It publishes as 0.4.0,** since `add` is no longer called on a `ref Group` and `NodePart.add`
-     is gone.
+     on its `main`,** rebased there on 2027-01-02 (`9a4b474`) with a fix for kama's next release, as 0.1.4: **ready to
+     publish at `e5a4c67`,** its CI green on Linux, Windows and macOS.
+     **kama-graphics' are rebased onto its `main` on the Linux box and wait for that publish alone,** since their locks name
+     the published 0.1.4 and CI installs from the registry: five commits, `60ce63b` on the local branch `gfx-main-next` of
+     `../kama-graphics-linux`. Then: the six locks made again with no override, one commit, and the push to `main`. They
+     change no code of the library, so they need no release.
+     **Then the ambient light and the node helpers,** kama-graphics' branch `gfx-30`, rebased the same way into three commits
+     on top of those, the local branch `gfx-30-next`, its tree `gfx-30`'s with gpu 0.1.4. **It publishes as 0.4.0,** since
+     `add` is no longer called on a `ref Group` and `NodePart.add` is gone. It is the one branch kept, since `main`'s CI
+     would be red until the pictures below are redrawn.
      **`@kama/gpu` 0.1.4 is published before kama's next release after 0.10.0:** 0.1.3 does not build on 0.10.20 or later, and
      its `>=0.9.1523` lets such a kama take it. **It is the only package that needs a fix for that release,** as kama stood at
      0.10.26 on 2027-01-02: each of the other six, as published (audio as it is ready), checks, builds its tests natively and for
@@ -9455,21 +9460,45 @@ commit:
     - its whole gate passes on 0.10.0 and on 0.10.26: 561 cases on the 4090 with its windows, debug and release, and its page
       and both examples in each pinned browser. `.scratch/gpu14/gate.sh native|web K10|K26` runs each half, and `sweep.sh
       <package> K26` holds another package to 0.10.26.
+  - **Rebased on `main` with gpu 0.1.4, every leg passes on kama 0.10.0:** 2,338 cases on the 4090 and 2,336 on lavapipe, 2,376 in
+    Chrome for Testing with its 24 goldens and 2,335 in Firefox, debug and release each. The five commits under it pass the same
+    way, 2,278, 2,276, 2,316 and 2,275, and natively on 0.10.26 too. `.scratch/gpu14/gsnap.sh` makes the copy they run on.
   - **To run again here:** `.scratch/gfx30b/ck.sh` checks the library and its tests, `K=` another compiler; `r188/run.mjs` and
     `r188/extras.mjs` print r188's own numbers; `cost/old` and `cost/new` time 10,000 nodes before and after.
 - **Next here,** each the owner's first where it is a decision:
   1. **Go on with everyday three.js, its third part: every shape three.js has, each held to r188's vertices,** item 3 below.
-     - **It goes on the branch `gfx-30`,** or one off it, in `../kama-graphics-linux`, built by `.scratch/kama-dev3-src`
-       (0.9.1523) on the checkouts its `kama.local.json` files name. `../kama-graphics` and `../kama-gpu` stay at `.siblings`'
-       commits, as kyoten builds on them.
+     - **It goes on kama-graphics' `main`,** rebased before each push (the owner, 2027-01-02), and not on `gfx-30`: a shape is
+       vertices alone, so it moves no picture and waits for no machine. The worktree is `../kama-graphics-linux`, on a detached
+       head at `main`; push with `git push origin HEAD:main`. The compiler is the pin, 0.10.0, `.scratch/kama-dev5-src`, and the
+       newest checked is 0.10.26, `.scratch/kama-dev7-src`. `../kama-graphics` and `../kama-gpu` stay at `.siblings`' commits, as
+       kyoten builds on them.
+     - **Claim it first,** in kama-graphics' ROADMAP row of GFX-30, pushed on its own.
+     - **What it is: fourteen shapes,** FEATURES' row "Primitive shapes" (`geometry-primitives`), whose box is built: plane,
+       circle, ring, sphere, cylinder, cone, capsule, torus, torus knot, and the polyhedra, which are any (`PolyhedronGeometry`),
+       tetrahedron, octahedron, dodecahedron and icosahedron. Extrusions, lathes, tubes and curves are `dataviz`'s rows, not
+       this part's.
+     - **r188's own numbers are ready:** `node .scratch/gfx30b/r188/shapes.mjs` makes each shape with r188 itself, at its
+       defaults and at 24 other parameter sets, the partial arcs, open ends, points and smallest segment counts among them, and
+       prints its counts, groups and a digest. `--full` writes every position, normal, UV and index to `shapes.json`.
+     - **Where the code goes:** beside `BoxGeometry` in `src/geometry.kama`, which shows the form, a `type resource` that
+       implements `Geometry`, keeps its parameters and hands out `buffers()`; its cases are in `tests/src/parts.kama`. The file
+       has 1,109 lines, so a file of their own is worth a look first.
+     - **What to measure before choosing:** r188 works in float64 and rounds to float32 as it stores, and the box here works in
+       float32. Sines and cosines make the two differ in the last bits, and a system's own `sin` may differ from another's, so
+       find what holds on Linux, Windows, macOS and the web before saying how near "r188's vertices" is.
+     - **One question for the owner, asked with what the peers do read at source:** how a program names the parameters three.js
+       leaves to defaults, which kama has none of. `BoxGeometry` has `make(width:, height:, depth:)` and
+       `withSegments(…)`. A sphere has seven and a cylinder eight, an arc's start and length among them.
+     - **Done:** each shape's case held to r188's numbers, red first; the cube's web code unmoved, since a shape nobody names
+       costs nothing; SPEC, FEATURES, CHANGELOG. `examples/gallery`, which draws them all, is the whole of GFX-30's.
      - **`.kama-pin/` is rebuilt, and every checkout brought level, once kyoten's own port is merged;**
   2. **native windows on Linux, built but for what waits** (the owner, 2027-01-01: "I suppose we do linux here and mac does
      mac?"; target-platforms.md § Decided, that day's entry): WIN-12's Linux half and GPU-11's, each claimed by its half,
      with the owner's word for each push:
      - **the X11 handle and the pads are built and pushed** (above), in `0.1.1`, which the Mac publishes at
        `3537978` (the owner, 2027-01-01);
-     - **the surface is built** (above). Left of GPU-11 here: its two branches merged once the packages under them are
-       published, CI's Linux leg read then, and the Steam Deck;
+     - **the surface is built** (above), on kama-gpu's `main` and, once `@kama/gpu` 0.1.4 is published, on kama-graphics' (§ Where
+       it stands' Next, item 4). Left of GPU-11 here: the Steam Deck;
      - **the hello cube and fps in a window wait for kyoten's own port** (KYR-107), which moves last: then the tool's tests
        and the gate's cases that hold "no surface here" are turned as the packages' were. **One question for the owner
        then:** the engine's native loop is `Pace::EveryRefresh` (`engine/src/platform/play.kama`) and leaves the waiting to
