@@ -1566,11 +1566,11 @@ laid out c5:
   1. **kama's CI, which its release waits on:** on `87e4c74a` red on macOS alone, in the "Test suite" step (run 53197381493), with
      `c82fa45e` queued (53220294194). A release past `e6635a99` means the compiler built again at its tag, and each check again.
   2. **CI on kama-audio's `4252515`,** run 53219636993: green on Linux and Windows, its macOS job still going when the Mac's session
-     ended. The Mac took the red run on `c9b89c0` and found what kama costs the package (§ The Mac's session of 2027-01-01);
-     **look there before recording `@kama/graphics`' cube,** 9.4 KB over its web record from kama alone.
-  3. **The gates on the Windows box:** `@kama/imagediff`'s and `@kama/gpu`'s are whole, gpu's last two legs, Firefox debug and
-     release, 516 cases each, none failed. `@kama/graphics`' browser runs are under way: `bash .scratch/s115/gfx-web.sh` with
-     `KG_GATE_INNER=1`. Each install changes their `kama.lock` files, which are put back with git.
+     ended. The Mac took the red run on `c9b89c0` and found what kama costs the package (§ The Mac's session of 2027-01-01). The
+     same cause is most of what `@kama/graphics`' cube grew, measured and written in its record (its GFX-29).
+  3. **Every package's gate is whole on kama 0.9.1523,** none failed: `@kama/imagediff`'s, `@kama/gpu`'s, and `@kama/graphics`',
+     whose tests are 2,275 cases in Edge, 2,301 in Firefox and 2,316 in Chrome for Testing, debug and release each, its cube drawn
+     in all six and its web code at its record. `tests/refused/kama.lock` of `@kama/graphics` is new, committed with the locks of item 4.
   4. **Published from the Mac once the release is out:** window, image, jolt and audio, at the commits above. Then gpu and
      imagediff: their `kama.local.json` files removed (on the Windows box, `.scratch/s114/local-real.py <repo> off`), their locks
      made on the published versions, `const-rules` merged into `main` and pushed, published. Then graphics, the same way.
