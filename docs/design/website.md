@@ -62,12 +62,14 @@ whole account, so it does reach kama's Pages project. Nobody pastes it in a chat
 
 1. **The two IDs.** Cloudflare's dashboard, the domain kyotenengine.com, *Overview*, the *API* box at the side: copy
    **Account ID** and **Zone ID**.
-2. **The token.** The profile icon, *My Profile*, *API Tokens*, *Create Token*, then *Create Custom Token*, *Get started*:
-   - the name `kyotenengine.com site`;
-   - *Permissions*, two rows: **Account, Cloudflare Pages, Edit**, and **Zone, DNS, Edit**;
-   - *Account Resources*: **Include**, the account that holds the domain;
-   - *Zone Resources*: **Include, Specific zone, kyotenengine.com**;
-   - *Continue to summary*, *Create Token*, and copy it. It is shown once.
+2. **The token, of two policies** (Cloudflare's page as it is since its docs of 2026-12-18, which call a policy a scope and
+   its permissions): the profile icon, *Settings*, *API tokens*, *Create token*, named `kyotenengine.com site`. Under
+   *Policies*, *Start from scratch*:
+   - **Start with an account policy:** the account that holds the domain, and **Cloudflare Pages** at **Edit**;
+   - then a second policy, **Start with a zone policy:** kyotenengine.com alone, never all domains, and **DNS** at **Edit**
+     (the page may say *Write*);
+   - no user policy. *Continue to summary*, which must show those two lines and no more, *Create token*, and copy it. It is
+     shown once.
 3. **On the machine that provisions,** in kyoten's folder: `cp .env.example .env`, then fill in the four values, the
    Account ID in two of them. Git ignores `.env`.
 4. **On GitHub,** `cosmic-canopy/kyoten`, *Settings*, *Secrets and variables*, *Actions*, *New repository secret*, twice:
