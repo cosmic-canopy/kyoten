@@ -639,6 +639,15 @@
       "js": 22464,
       "code": 458659,
       "why": "86 B more, all of it the wasm's, on the engine of 2026-12-31 (kyoten's docs/design/input.md and physics.md § Decided of that day). Before brotli the wasm is 70 B longer, all of it in one function: the click that takes the cursor's lock presses nothing, a test each press of a mouse button takes, in every game. 139 bytes more differ in 26 other functions, each the same size: lines that traps name, moved by that test, and by the reader of a collision layer's name in a component's field. Read so on kyoten's 5ddc097, before @kama/graphics 2d332e1, where brotli packed the two together 426 B worse: the same change, packed otherwise. Nothing of the ray is in it, since the game has no physics. That base measured its own record here to the byte."
+    },
+    {
+      "date": "2027-01-01",
+      "kama": "0.9.1523+ge6635a99",
+      "emcc": "7.0.4",
+      "wasm": 448682,
+      "js": 22510,
+      "code": 471192,
+      "why": "12,533 B more, 12,487 of the wasm and 46 of the JS: kama 0.9.1232 to 0.9.1523 and its const rules, on the packages' commits that hold them (KYR-107). The game does nothing it did not. 331 B are each prefab's start and placement, and the world's loading, in functions of their own, which keeps a debug frame under its 64 KiB. Of the rest, kama's check that nothing is written while a borrow into it is live is the part measured: 26,283 B of the whole code now, this same build with the check compiled out being 444,909 B. What the check took on 0.9.1232 is not measured here; in @kama/graphics' own cube, where both compilers were, it grew by 6,463 of that cube's 10,367 B, since a type some Shared holds is also guarded while its own operator[] runs."
     }
   ]
 }
