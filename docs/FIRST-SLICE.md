@@ -1541,8 +1541,10 @@ laid out c5:
   No page has run. Its cube's web code is recorded at 265,427 B, 10,200 more, of which 6,463 are kama's check at each element
   read through a `Shared`'s object (kama-audio's KAUD-33).
 - **KYR-105's cases pass natively in debug:** every fixture of the tool and the engine's 2,441 cases, none failed, the `spawned`
-  world's among them, whose lines were worked out by hand first, run before the two mends below. Its mutations are running. It is on the branch `kyr-105` of the
-  scratch copy, `.scratch/s114/m/kyoten-105`, on top of the port.
+  world's among them, whose lines were worked out by hand first, run before the two mends below. Of its generator's 47 mutations 14 have
+  run: three were missed, each for want of a case, and `spawned` gained two steps for them, worked out first and not yet run. It is on
+  the branch `kyr-105` of the scratch copy, `.scratch/s114/m/kyoten-105`, on top of the port.
+- **The port passes natively in debug on the Windows box with both mends:** 34 units, 3,678 checks, 0 failed, the FPS demo's 104 among them.
 - **The port's first whole run on CI found two debug frames past 64 KiB,** one on Linux and macOS, one on macOS alone (run 53236650975): kama
   copies a large field onto the stack before it stores it through an index (KY-113), and `startWorld` held two rows of every prefab.
   Both are mended in the tool (`10fed37`, `8f1494c`). The guard is off on Windows, where `.scratch/s115/measure.sh <copy> <bytes>
@@ -1567,8 +1569,10 @@ laid out c5:
      packages it names beside it, and put a `kama.local.json` beside each of its manifests that names an `@kama` package,
      overriding it with its checkout. It takes kama at 0.9.1523 or later. A fix is a commit on that branch.
   1. **A kama release, which is the owner's to ask for:** CI on `8a1c5f7e` is green on every leg, macOS's among them (run 53223082510).
-     KY-110 to KY-113 and a second panic of KY-111's kind are fixed in kama's 0.9.1533 to 0.9.1542, not pushed yet: the release should
-     hold them. Past `e6635a99`, the compiler is built again at the tag, and each check is run again.
+     kama's session expects the release to be 0.10.0 (`13895f30`), which every package's `>=0.9.1523` takes and which changes nothing of
+     the language or the manifest since 0.9.1523, by its account. It holds no fix of KY-110 to KY-113, which are in 0.10.13, 0.10.5,
+     0.10.14 and 0.10.12, local on the Windows box and not pushed: the port works around each, so the release need not wait for them, and
+     the workarounds stay. Once it is tagged, the compiler is built again at the tag, and each check is run again.
   2. **CI on kama-audio's `4252515`** is green on every leg (run 53219636993). The Mac took the red run on `c9b89c0` and found what kama
      costs the package (§ The Mac's session of 2027-01-01). The same cause is most of what `@kama/graphics`' cube grew, measured
      and written in its record (its GFX-29).
