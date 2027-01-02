@@ -3465,13 +3465,16 @@ macOS halves; the owner's plan approved). **A game opens its own window on a Mac
 - **The owner gave this Mac new work** (2027-01-02), since kyoten has four machines now, a second Mac among them: **the website,
   publishing, `kyoten new` and a basic HUD** (KYR-39, KYR-30 and KYR-16's first part, each claimed as the *Mac Mini*'s, the two
   features ahead of slice B), so that games can start. `@kama/audio`'s next steps wait. The marketplace is another machine's.
-- **The next session starts here,** and its plan opens with what the owner does, each step repeated in full from
-  [design/website.md](design/website.md) § What the owner sets up once, since they asked to read it there (2027-01-02):
-  - *0. Publishing, what is left of it:* registry.kama-lang.org says what is out, and this entry what was done last. **The owner
-    approved `@kama/gpu`, `@kama/imagediff` and `@kama/graphics` too** (2027-01-02), each if its whole gate passes on kama
+- **The next session starts here, on the website.** The owner's Cloudflare steps are done (2027-01-02): `.env` holds the four
+  values, on this Mac, and is never printed; that the two GitHub secrets are there is theirs to say, and is asked before the
+  first deploy. [design/website.md](design/website.md) § What the owner sets up once has the steps.
+  - *0. Publishing is not the next session's:* the session before it is still open and does all of it, in the packages'
+    repositories and kama-registry, which the next one leaves alone until this line says it is done. It changes kyoten only
+    from a worktree of its own, `../kyoten-publish`, so this checkout is the website's. **The owner approved `@kama/gpu`, `@kama/imagediff` and `@kama/graphics` too** (2027-01-02), each if its whole gate passes on kama
     0.10.0, in § Next's order: gpu 0.1.3 and imagediff 0.1.1, then graphics 0.3.0, each from `const-rules` merged into `main`.
     The Windows box's port waits on them. `gpu-11-mac` of gpu and graphics follows as gpu 0.1.4, and that one is asked about.
-  - *1. The website, KYR-39:* it waits for nobody, and the page is built and looked at before any credential is needed.
+  - *1. The website, KYR-39:* it waits for nobody. **The owner sees it on this Mac first, and nothing is provisioned or deployed
+    before they have and say so** (2027-01-02: "I will want to see a preview of the site local before we deploy anything").
     kama's `tools/site` is the start, with `site/`, `provisioning/pages/` and `deploy-site.yml`. **To ask first:** what the home
     page says and shows, the FPS demo live on it among the choices (1.4 MB of web code, and its models and sounds); which
     subdomains exist on day one; and how the site looks. Getting started is written once `kyoten new` exists.

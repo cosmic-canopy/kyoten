@@ -86,3 +86,5 @@ whole account, so it does reach kama's Pages project. Nobody pastes it in a chat
     domain's DNS is on Cloudflare already, and it has no site yet.
   - **Question 3, in this repository,** built from `docs/`, so the docs and the site cannot drift.
   - **The marketplace is not part of it:** it is being built on another machine.
+  - **A local preview first:** nothing is provisioned or deployed before the owner has seen the site on their own machine
+    and says so ("I will want to see a preview of the site local before we deploy anything").
