@@ -1578,9 +1578,14 @@ laid out c5:
   3. **Every package's gate is whole on kama 0.9.1523,** none failed: `@kama/imagediff`'s, `@kama/gpu`'s, and `@kama/graphics`',
      whose tests are 2,275 cases in Edge, 2,301 in Firefox and 2,316 in Chrome for Testing, debug and release each, its cube drawn
      in all six and its web code at its record. `tests/refused/kama.lock` of `@kama/graphics` is new, committed with the locks of item 4.
-  4. **Published from the Mac once the release is out:** window, image, jolt and audio, at the commits above. Then gpu and
-     imagediff: their `kama.local.json` files removed (on the Windows box, `.scratch/s114/local-real.py <repo> off`), their locks
-     made on the published versions, `const-rules` merged into `main` and pushed, published. Then graphics, the same way.
+  4. **Published from the Mac on 2027-01-02, on kama 0.10.0,** each with its whole gate passed there and its CI green on Linux,
+     Windows and macOS: `@kama/window` 0.1.1 (`c444067`, macOS's window handle with it), `@kama/image` 0.1.5 (`19f9cc1`),
+     `@kama/jolt` 0.1.5 (`695960d`), `@kama/imagediff` 0.1.1 (`0063cb8`) and `@kama/gpu` 0.1.3 (`70fdcf1`), each tagged, no source
+     changed since item 0's commits but window's. `const-rules` is merged into `main` in gpu, imagediff and graphics, so work
+     there starts from `main`. **`@kama/graphics` 0.3.0 is at `07fa5fe`,** its whole gate passed, and is published once its CI is
+     green. **`@kama/audio` 0.2.0 is not published:** every case passes on 0.10.0 (`47f90ee`), but sfx's web code was 148 and 171 B
+     over its records, since recorded with the reason, so the owner is asked. Nothing of kyoten's names it until then but by its
+     override.
      **Then the surfaces on Linux and macOS,** the branch `gpu-11-mac` of each, which holds its `gpu-11-linux` whole (§ The
      Linux box, and the Mac's second session of 2027-01-01): kama-gpu's merged and published as 0.1.4, then kama-graphics', whose
      tests ask for it. **Then the ambient light,** kama-graphics' branch `gfx-30`, off its `gpu-11-linux` (§ The Linux box).
