@@ -8,7 +8,7 @@ The rule from the spike still holds: **no engine code is written before the deci
 a step meets a question no doc answers, bring the options and a recommendation to the owner, and record the answer in
 the design doc it settles before building on it.
 
-## Where it stands (2027-01-01, the 114th session's end)
+## Where it stands (2027-01-01, the 115th session's end)
 
 **Track 2 is built through step 6** (KYR-6, KYR-7 and KYR-53):
 - records generate the world, and the loader reads content into it;
@@ -1532,14 +1532,11 @@ laid out c5:
 - **Audio's gate ran the machine out of memory,** beside kama's own session, and VS Code froze. Two of its 5,701 checks failed of
   that alone.
 
-**The 115th session** ran what it could of the `const` port on the Windows box, and wrote creating and destroying entities.
+**The 115th session** proved the `const` port on the Windows box and put it on CI, and wrote creating and destroying entities.
 - **kyoten's engine passes on the port:** 2,398 cases natively in debug on kama 0.9.1523, none failed, one of them written
   another way for KY-111, a read of a list's element inside another read's arguments, which stops the program.
-- **`@kama/gpu`:** the native cases, debug, release and without DXC, and the pages in Edge and Chrome for Testing, debug and
-  release, none failed. Firefox's two legs are left.
-- **`@kama/graphics`:** every native part of its gate, 4,765 checks, none failed, and its web builds but the release test page.
-  No page has run. Its cube's web code is recorded at 265,427 B, 10,200 more, of which 6,463 are kama's check at each element
-  read through a `Shared`'s object (kama-audio's KAUD-33).
+- **Every package's gate is whole on the port** (Next, item 3). `@kama/graphics`' cube's web code is recorded at 265,427 B, 10,200
+  more, of which 6,463 are kama's check at each element read through a `Shared`'s object (kama-audio's KAUD-33).
 - **KYR-105's cases pass natively in debug:** every fixture of the tool and the engine's 2,441 cases, none failed, the `spawned`
   world's among them, whose lines were worked out by hand first, run before the two mends below. Of its generator's 47 mutations 14 have
   run: three were missed, each for want of a case, and `spawned` gained two steps for them, worked out first and not yet run. It is on
@@ -1551,9 +1548,11 @@ laid out c5:
   <game>` now shows what it would refuse, in a minute. Every generated function with a branch for each kind of entity still grows: KYR-108.
 - **Settled as it was written, for the owner to object to:** a component holding an `isize`, a `usize`, a C `long` or a pointer is
   refused at build, since a chunk would hold more of its rows on one platform than on another and entities would be ordered
-  otherwise; and a prefab that names a file may not be created while a game runs until it is decided when its files load.
-- **The machine ran out of memory for the rest:** 1 to 2 GB were free of 12. Windows' kernel held 7 GB after three days up, most
-  of it records of open files, five million of them, by what is not known. A restart frees it, and the gates wait for one.
+  otherwise.
+- **The owner decided question 74,** when the files of an entity created while a game runs load (components.md § Decided, 2027-01-01):
+  with the layer it is created in, by default.
+- **This machine's memory is the limit, 12 GB of it:** Windows' kernel held 7 GB after three days up, most of it records of open
+  files, by what is not known, and a restart freed it. kama's own compiler build takes 3.7 GB, so nothing of kyoten's builds beside it.
 
 **Next:**
 - **Under way on the Windows box: kama's `const` rules** (KYR-107; the owner, 2027-01-01: "This session, all seven").
@@ -1584,21 +1583,33 @@ laid out c5:
      made on the published versions, `const-rules` merged into `main` and pushed, published. Then graphics, the same way.
      **Then Linux's surface,** the branch `gpu-11-linux` of each (§ The Linux box): kama-gpu's merged and published as 0.1.4, then
      kama-graphics', whose tests ask for it.
-  5. **kyoten: the port is on its own branch `const-rules`,** on kama 0.9.1523, its `.siblings` naming the packages' commits of item 0
-     and `@kama/image` among them, so CI runs the whole gate on it as on `main` (CI takes each package from GitHub, so nothing waits on a
-     publish). Run 53236650975 on `417abf8` was green but for the two frames above and both games' web sizes; run 53246981030 on
-     `b855ef1` has the mends and the records, fps's on its own branch `const-rules` (`21280c5`), which `.siblings` names. Once the release
-     is out, the branch moves to its tag, `.siblings` to each package's `main` and fps's, `@kama/image` leaves it, and the branch is merged
-     into `main`, fps's first.
+  5. **kyoten: the port is on its own branch `const-rules`,** on kama 0.9.1523, its `.siblings` naming the packages' commits
+     of item 0 and `@kama/image` among them, so CI runs the whole gate on it as on `main` (CI takes each package from GitHub,
+     so nothing waits on a publish). Run 53236650975 on `417abf8` was green but for the two frames above and both games' web
+     sizes. **Run 53246981030 on `b855ef1` is the first thing to read:** three of its ten jobs were green and none red as the
+     115th session ended. It has the mends and the records, fps's on its own branch `const-rules` (`21280c5`), which
+     `.siblings` names. Once the release is out, the branch moves to its tag, `.siblings` to each package's `main` and fps's,
+     `@kama/image` leaves it, and the branch is merged into `main`, fps's first.
 - **For the Mac, once it has published:** native windows on macOS, which the owner gave it on 2027-01-01 ("mac does mac";
   target-platforms.md § Decided, that day's entry): WIN-12's Cocoa handle, GPU-11's `CAMetalLayer` surface on it, and pads
   through SDL3. Claim each row by its half; the Linux box takes Linux's. GPU-11 waits for kama-gpu's GPU-23.
 - **CI on the 113th session's push** (`f6cd906`) is green on every leg (run 53101282423).
-- **Then creating and destroying entities,** written by the 115th session and to be proven (KYR-105; components.md § Decided, 2027-01-01): `ref Create<P>` and `ref
-  Destroy`, refused on `main` as not built yet. Left: its mutations (`.scratch/s115/gm.sh`, the generator's; `mutall.sh`, the lookup's and the
-  queues'), the handle probe on wasm, and both games' web sizes, since every world now holds its prefabs. Then its Built record and its
-  commits brought onto `main` after the port.
-  **To ask:** when the files of an entity made while a game runs load. Bullet marks and sparks for fps's gun are its first use. Then slice B (KYR-12).
+- **Then creating and destroying entities,** written by the 115th session and to be proven (KYR-105; components.md § Decided,
+  2027-01-01): `ref Create<P>` and `ref Destroy`, refused on `main` as not built yet. It needs no release, and runs on the scratch copy
+  (`.scratch/s114/m/kyoten-105`, its commits also on the local branch `kyr-105` of the real repository), once kama's session has
+  ended its test run on this machine. Each script from a UCRT64 login shell, in order:
+  1. **`.scratch/s115/gm2.sh`:** the `spawned` world with its two new steps, whose lines `.scratch/s115/model5.py` works from the rule
+     apart from the engine, then the generator's mutations still to run, 3, 4 and 13 again among them, about a minute each.
+  2. **`.scratch/s115/units105.sh worlds:worlds physical:physical refusal:processors spin:spin template:hello-cube`:** the units the
+     two mends and the new steps touch, then the rest by `keep.sh kyoten-105 2`.
+  3. **`.scratch/s115/mutall.sh`:** the lookup's and the two queues' 69 mutations. Then the handle probe (`.scratch/s115/deal`) on wasm.
+  4. **Question 74 built,** test first: the files a created prefab names asked for with its layer, `"appears": "Entity"` and the new
+     `"load": "WhenCreated"`. `created_files.kama`'s refusal goes with it, and what stays refused is a collider made from a mesh the
+     world let go (KYR-61).
+  5. **Both games' web sizes,** since every world now holds its prefabs; the Built record, drafted in `.scratch/s115/built-105.md`; and
+     its commits brought onto `main` after the port.
+  6. **Then questions 70 to 72,** a prefab's own budget, `Lifetime` and `CreateChild<P>`; fps's bullet marks and sparks, its first use;
+     and slice B (KYR-12).
   - **Decided, in components.md, so not asked again:** both apply at the end of their phase, sorted by chunk; a removal moves
     the chunk's last row into the gap (question 4); every table has a ceiling, a full one refuses by default, and evicting the
     oldest is an opt-in of its budget (question 6); a queue creates its prefab's family, started from `const ref Prefabs`
@@ -1606,7 +1617,8 @@ laid out c5:
     budget's `max` counts on top of what records place.
   - **Questions 69 to 73 are decided** (2027-01-01): `add` answers the handle at once, a prefab may state its own budget, the
     engine has a `Lifetime`, `CreateChild<P>` attaches one to an entity already there, and destroys apply before creates,
-    creates before sent values. **Build first the probe 69 stands on:** handles dealt to each block of rows, the same serial and parallel.
+    creates before sent values. The probe 69 stands on holds natively in release, serial and at 4, 8 and 20 threads,
+    and its control, one shared counter, differs each run (`.scratch/s115/deal`).
   - **What is there:** `Lookup.reserve()`, `place` and `retire` (`engine/src/world/lookup.kama`), and the loader's
     `create_<family>` and tree functions in the generated world. With `Destroy` refused, no game has yet had an entity
     leave while it runs, so a body, a sound on an entity and a drawn row each need cases for one that does. One mutation

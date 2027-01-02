@@ -4271,6 +4271,34 @@ Every question in this doc is decided. The model's picture and vocabulary are ga
     - **Godot 4.4:** `queue_free` deletes a node and its children as the frame ends; a `SceneTreeTimer` gives the time.
     - **Unreal:** Mass reserves handles in batches (`BatchReserveEntities`) and applies its command buffer as a processing
       batch ends. An actor's life span is *(from memory, not checked)*.
+- **2027-01-01, the owner: question 74, when the files of an entity created while a game runs load** (KYR-105; the 115th session,
+  asked in full in the chat, then asked again corrected once the owner had asked "Is your rec the production grade answer? what do
+  other engines do?"). The owner: "yes, build it that way as recommended." Not built yet: until it is, the build refuses a processor
+  that creates a prefab naming a model, a file or a sound.
+  1. **By default they load with the layer the entity will be created in,** its prefab's `layer`, else its creator's (2026-11-07),
+     and only in a scene that can create it, which the build works out from what the scene places and what its processors create.
+     With one scene and one layer, as today, that is before the first step, which waits for them as it does for the start's.
+  2. **`"appears": "Entity"` on the prefab: the game does not wait for them.** They are asked for at the same time, and the first
+     step runs without them. The key is there already, for what the records place (content-delivery-tool.md § Decided, 2026-12-19,
+     question 14).
+  3. **`"load": "WhenCreated"` on the prefab: nothing is asked for until one is first created,** for a game of hundreds of items or
+     skins of which a run uses few. `load` is a new key, `WithLayer` (the default) or `WhenCreated`.
+  - **It follows from what is decided:** one created before its files are in is not in the world until it appears (question 28), so its
+    handle answers `Gone` until then; the step a simulated one appears on is recorded, so a replay matches (question 14); and a file
+    refused after the first step fails its entity and the run goes on (question 31).
+  - **Loading ahead is a layer switched to `Loaded`** (question 13), KYR-61's. **When a loaded file's memory is freed is not decided:**
+    it is KYR-61's too, since a long run with `WhenCreated` otherwise only grows.
+  - **Rejected:** every file at the game's start whatever the scene, as first recommended, which would load a game's last boss before its
+    first level; each file always when first created, where the first bullet mark of every game is late; and no `WhenCreated`, a layer
+    for each such thing instead, since layers are declared at design time and a catalogue of items is not one layer each.
+  - **Peers** (their own pages, read 2027-01-01):
+
+    | Peer | By default | When asked |
+    |---|---|---|
+    | Unity (its blog, "Saving memory with Addressables") | direct references: "When the scene is loaded, all objects in the scene are also loaded into memory along with their dependencies" | an asset reference, loaded by code |
+    | Unreal (Asynchronous Asset Loading) | a hard pointer's asset "will be loaded when the object containing the property is loaded"; "If you are not careful, you can end up loading 100% of your assets at game startup time" | `TSoftObjectPtr`, loaded in the background |
+    | Godot stable (Logic preferences, Background loading) | `preload`, "as early as possible to front-load" | `load` at its line, which "can cause slowdowns", or `load_threaded_request` |
+    | Bevy (`AssetServer::load`) | none early: it "will not block on the asset load", and returns a handle | the same |
 - **2026-12-19, the owner: each level of the world reports its loading, and each layer says where its entities appear**
   ([content-delivery-tool.md](content-delivery-tool.md) § Decided, 2026-12-19, question 14, the asynchronous load's,
   with its reasons and peers). This adds to 2026-11-06's scenes, zones and layers:
